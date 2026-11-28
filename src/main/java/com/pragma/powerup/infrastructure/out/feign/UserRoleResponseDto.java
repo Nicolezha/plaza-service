@@ -8,6 +8,6 @@ import lombok.Setter;
 @Setter
 public class UserRoleResponseDto {
 
-    Long id;
-    Role role;
+    private Long id;
+    private Role role;
 }

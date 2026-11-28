@@ -76,4 +76,20 @@ public class OrderRestController {
         Long employeeId = (Long) authentication.getDetails();
         return ResponseEntity.ok(orderHandler.assignOrder(orderId, employeeId));
     }
+
+    @Operation(summary = "Mark an order in preparation as READY and notify the client via SMS")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Order marked as ready and client notified"),
+            @ApiResponse(responseCode = "401", description = "Missing, invalid or expired token", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Employee without restaurant, order from another restaurant, or order assigned to another employee", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Order or client not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "The order is not in preparation", content = @Content),
+            @ApiResponse(responseCode = "503", description = "User service or messaging service unavailable", content = @Content)
+    })
+    @PatchMapping("/{orderId}/ready")
+    public ResponseEntity<OrderResponseDto> markOrderReady(@PathVariable Long orderId,
+                                                           Authentication authentication) {
+        Long employeeId = (Long) authentication.getDetails();
+        return ResponseEntity.ok(orderHandler.markOrderReady(orderId, employeeId));
+    }
 }

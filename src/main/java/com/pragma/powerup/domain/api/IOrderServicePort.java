@@ -11,4 +11,6 @@ public interface IOrderServicePort {
     PageModel<OrderModel> getOrdersByStatus(OrderStatus status, Long employeeId, int page, int size);
 
     OrderModel assignOrder(Long orderId, Long employeeId);
+
+    OrderModel markOrderReady(Long orderId, Long employeeId);
 }

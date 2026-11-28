@@ -1,22 +1,18 @@
 package com.pragma.powerup.domain.usecase;
 
 import com.pragma.powerup.domain.api.IOrderServicePort;
-import com.pragma.powerup.domain.exception.DishNotFoundException;
-import com.pragma.powerup.domain.exception.EmployeeNotAssignedException;
-import com.pragma.powerup.domain.exception.InvalidOrderDataException;
-import com.pragma.powerup.domain.exception.InvalidOrderStatusException;
-import com.pragma.powerup.domain.exception.OrderInProgressException;
-import com.pragma.powerup.domain.exception.OrderNotFoundException;
-import com.pragma.powerup.domain.exception.OrderNotFromRestaurantException;
-import com.pragma.powerup.domain.exception.RestaurantNotFoundException;
+import com.pragma.powerup.domain.exception.*;
 import com.pragma.powerup.domain.model.DishModel;
 import com.pragma.powerup.domain.model.OrderDishModel;
 import com.pragma.powerup.domain.model.OrderModel;
 import com.pragma.powerup.domain.model.OrderStatus;
 import com.pragma.powerup.domain.model.PageModel;
 import com.pragma.powerup.domain.spi.IDishPersistencePort;
-import com.pragma.powerup.domain.spi.IEmployeeRestaurantPersistencePort;
+import com.pragma.powerup.domain.spi.INotificationPort;
 import com.pragma.powerup.domain.spi.IOrderPersistencePort;
+import com.pragma.powerup.domain.spi.IEmployeeRestaurantPersistencePort;
+import com.pragma.powerup.domain.spi.IPinGeneratorPort;
+import com.pragma.powerup.domain.spi.IUserClientPort;
 import com.pragma.powerup.domain.spi.IRestaurantPersistencePort;
 import com.pragma.powerup.domain.validation.OrderValidator;
 import com.pragma.powerup.domain.validation.PaginationValidator;
@@ -36,19 +32,28 @@ public class OrderUseCase implements IOrderServicePort {
     private final IEmployeeRestaurantPersistencePort employeeRestaurantPersistencePort;
     private final OrderValidator orderValidator;
     private final PaginationValidator paginationValidator;
+    private final IPinGeneratorPort pinGeneratorPort;
+    private final IUserClientPort userClientPort;
+    private final INotificationPort notificationPort;
 
     public OrderUseCase(IOrderPersistencePort orderPersistencePort,
                         IRestaurantPersistencePort restaurantPersistencePort,
                         IDishPersistencePort dishPersistencePort,
                         IEmployeeRestaurantPersistencePort employeeRestaurantPersistencePort,
                         OrderValidator orderValidator,
-                        PaginationValidator paginationValidator) {
+                        PaginationValidator paginationValidator,
+                        IPinGeneratorPort pinGeneratorPort,
+                        IUserClientPort userClientPort,
+                        INotificationPort notificationPort) {
         this.orderPersistencePort = orderPersistencePort;
         this.restaurantPersistencePort = restaurantPersistencePort;
         this.dishPersistencePort = dishPersistencePort;
         this.employeeRestaurantPersistencePort = employeeRestaurantPersistencePort;
         this.orderValidator = orderValidator;
         this.paginationValidator = paginationValidator;
+        this.pinGeneratorPort = pinGeneratorPort;
+        this.userClientPort = userClientPort;
+        this.notificationPort = notificationPort;
     }
 
     @Override
@@ -90,14 +95,8 @@ public class OrderUseCase implements IOrderServicePort {
 
     @Override
     public OrderModel assignOrder(Long orderId, Long employeeId) {
-        Long restaurantId = findEmployeeRestaurantId(employeeId);
 
-        OrderModel order = orderPersistencePort.findById(orderId)
-                .orElseThrow(() -> new OrderNotFoundException(ORDER_NOT_FOUND_MESSAGE));
-
-        if (!restaurantId.equals(order.getRestaurantId())) {
-            throw new OrderNotFromRestaurantException(ORDER_NOT_FROM_EMPLOYEE_RESTAURANT_MESSAGE);
-        }
+        OrderModel order = findOrderOfRestaurant(orderId, employeeId);
 
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new InvalidOrderStatusException(ORDER_NOT_PENDING_MESSAGE);
@@ -107,6 +106,28 @@ public class OrderUseCase implements IOrderServicePort {
         order.setStatus(OrderStatus.IN_PREPARATION);
 
         return orderPersistencePort.updateOrder(order);
+    }
+
+    @Override
+    public OrderModel markOrderReady(Long orderId, Long employeeId) {
+        OrderModel order = findOrderOfRestaurant(orderId, employeeId);
+
+        if (order.getStatus() != OrderStatus.IN_PREPARATION) {
+            throw new InvalidOrderStatusException(ORDER_NOT_IN_PREPARATION_MESSAGE);
+        }
+
+        if (!employeeId.equals(order.getEmployeeId())) {
+            throw new OrderNotAssignedToEmployeeException(ORDER_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE);
+        }
+
+        String phone = userClientPort.getUserPhone(order.getClientId());
+
+        order.setPin(pinGeneratorPort.generatePin());
+        order.setStatus(OrderStatus.READY);
+        OrderModel updated = orderPersistencePort.updateOrder(order);
+
+        notificationPort.notifyOrderReady(phone, ORDER_READY_MESSAGE + order.getPin());
+        return updated;
     }
 
     private Long findEmployeeRestaurantId(Long employeeId) {
@@ -125,5 +146,19 @@ public class OrderUseCase implements IOrderServicePort {
         if (!Boolean.TRUE.equals(dish.getActive())) {
             throw new InvalidOrderDataException(DISH_NOT_AVAILABLE_MESSAGE);
         }
+    }
+
+    private OrderModel findOrderOfRestaurant(Long orderId, Long employeeId){
+
+        Long restaurantId = findEmployeeRestaurantId(employeeId);
+
+        OrderModel order = orderPersistencePort.findById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException(ORDER_NOT_FOUND_MESSAGE));
+
+        if (!restaurantId.equals(order.getRestaurantId())) {
+            throw new OrderNotFromRestaurantException(ORDER_NOT_FROM_EMPLOYEE_RESTAURANT_MESSAGE);
+        }
+
+        return order;
     }
 }

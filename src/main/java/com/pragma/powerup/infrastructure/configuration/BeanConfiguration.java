@@ -3,12 +3,7 @@ package com.pragma.powerup.infrastructure.configuration;
 import com.pragma.powerup.domain.api.IDishServicePort;
 import com.pragma.powerup.domain.api.IOrderServicePort;
 import com.pragma.powerup.domain.api.IRestaurantServicePort;
-import com.pragma.powerup.domain.spi.ICategoryPersistencePort;
-import com.pragma.powerup.domain.spi.IDishPersistencePort;
-import com.pragma.powerup.domain.spi.IEmployeeRestaurantPersistencePort;
-import com.pragma.powerup.domain.spi.IOrderPersistencePort;
-import com.pragma.powerup.domain.spi.IRestaurantPersistencePort;
-import com.pragma.powerup.domain.spi.IUserClientPort;
+import com.pragma.powerup.domain.spi.*;
 import com.pragma.powerup.domain.usecase.DishUseCase;
 import com.pragma.powerup.domain.usecase.OrderUseCase;
 import com.pragma.powerup.domain.usecase.RestaurantUseCase;
@@ -16,6 +11,8 @@ import com.pragma.powerup.domain.validation.DishValidator;
 import com.pragma.powerup.domain.validation.OrderValidator;
 import com.pragma.powerup.domain.validation.PaginationValidator;
 import com.pragma.powerup.domain.validation.RestaurantValidator;
+import com.pragma.powerup.infrastructure.out.feign.IMessagingFeignClient;
+import com.pragma.powerup.infrastructure.out.feign.MessagingFeignAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.adapter.CategoryJpaAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.adapter.DishJpaAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.adapter.EmployeeRestaurantJpaAdapter;
@@ -32,6 +29,7 @@ import com.pragma.powerup.infrastructure.out.jpa.repository.IDishRepository;
 import com.pragma.powerup.infrastructure.out.jpa.repository.IEmployeeRestaurantRepository;
 import com.pragma.powerup.infrastructure.out.jpa.repository.IOrderRepository;
 import com.pragma.powerup.infrastructure.out.jpa.repository.IRestaurantRepository;
+import com.pragma.powerup.infrastructure.out.pin.RandomPinGeneratorAdapter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +52,8 @@ public class BeanConfiguration {
 
     private final IEmployeeRestaurantRepository employeeRestaurantRepository;
     private final IEmployeeRestaurantEntityMapper employeeRestaurantEntityMapper;
+
+    private final IMessagingFeignClient messagingFeignClient;
 
     @Bean
     public IRestaurantPersistencePort restaurantPersistencePort() {
@@ -116,7 +116,18 @@ public class BeanConfiguration {
     public IOrderServicePort orderServicePort() {
         return new OrderUseCase(orderPersistencePort(), restaurantPersistencePort(),
                 dishPersistencePort(), employeeRestaurantPersistencePort(),
-                orderValidator(), paginationValidator());
+                orderValidator(), paginationValidator(), pinGeneratorPort(),
+                userClientPort(), notificationPort());
+    }
+
+    @Bean
+    public IPinGeneratorPort pinGeneratorPort() {
+        return new RandomPinGeneratorAdapter();
+    }
+
+    @Bean
+    public INotificationPort notificationPort() {
+        return new MessagingFeignAdapter(messagingFeignClient);
     }
 
     @Bean

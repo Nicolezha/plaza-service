@@ -34,4 +34,15 @@ public class OrderConstants {
 
     public static final String ORDER_NOT_PENDING_MESSAGE =
             "Only pending orders can be assigned";
+
+    public static final String ORDER_NOT_IN_PREPARATION_MESSAGE =
+            "Only orders in preparation can be marked as ready";
+
+    public static final String MESSAGING_SERVICE_UNAVAILABLE_MESSAGE =
+            "The messaging service is currently unavailable, please try again later";
+
+    public static final String ORDER_READY_MESSAGE = "Your order is ready. Your pickup PIN is: ";
+
+    public static final String ORDER_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE =
+            "Only the employee assigned to the order can mark it as ready";
 }

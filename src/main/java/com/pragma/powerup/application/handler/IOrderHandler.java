@@ -13,4 +13,6 @@ public interface IOrderHandler {
     PageResponseDto<OrderResponseDto> getOrdersByStatus(OrderStatus status, Long employeeId, PageRequestDto pageRequestDto);
 
     OrderResponseDto assignOrder(Long orderId, Long employeeId);
+
+    OrderResponseDto markOrderReady(Long orderId, Long employeeId);
 }
