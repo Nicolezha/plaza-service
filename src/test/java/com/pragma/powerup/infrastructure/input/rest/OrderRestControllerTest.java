@@ -1,8 +1,12 @@
 package com.pragma.powerup.infrastructure.input.rest;
 
+import com.pragma.powerup.domain.exception.ClientNotFoundException;
 import com.pragma.powerup.domain.exception.InvalidOrderStatusException;
+import com.pragma.powerup.domain.exception.MessagingServiceUnavailableException;
+import com.pragma.powerup.domain.exception.OrderNotAssignedToEmployeeException;
 import com.pragma.powerup.domain.exception.OrderNotFoundException;
 import com.pragma.powerup.domain.exception.OrderNotFromRestaurantException;
+import com.pragma.powerup.domain.exception.UserServiceUnavailableException;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import com.pragma.powerup.application.dto.request.OrderRequestDto;
 import com.pragma.powerup.application.dto.request.PageRequestDto;
@@ -300,5 +304,102 @@ class OrderRestControllerTest {
         mockMvc.perform(patch(ASSIGN_URL).principal(authenticatedAs(30L)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("not pending"));
+    }
+
+    private static final String READY_URL = "/api/v1/order/100/ready";
+
+    @Test
+    void markOrderReadyShouldReturn200WithTheReadyOrder() throws Exception {
+        OrderResponseDto response = new OrderResponseDto();
+        response.setId(100L);
+        response.setStatus(OrderStatus.READY);
+        response.setEmployeeId(30L);
+        when(orderHandler.markOrderReady(100L, 30L)).thenReturn(response);
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100))
+                .andExpect(jsonPath("$.status").value("READY"))
+                .andExpect(jsonPath("$.employeeId").value(30));
+    }
+
+    @Test
+    void markOrderReadyShouldReturn403WhenEmployeeIsNotAssignedToARestaurant() throws Exception {
+        when(orderHandler.markOrderReady(100L, 30L))
+                .thenThrow(new EmployeeNotAssignedException(EMPLOYEE_NOT_ASSIGNED_MESSAGE));
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(EMPLOYEE_NOT_ASSIGNED_MESSAGE));
+    }
+
+    @Test
+    void markOrderReadyShouldReturn403WhenOrderIsFromAnotherRestaurant() throws Exception {
+        when(orderHandler.markOrderReady(100L, 30L))
+                .thenThrow(new OrderNotFromRestaurantException("other"));
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("other"));
+    }
+
+    @Test
+    void markOrderReadyShouldReturn403WhenOrderIsAssignedToAnotherEmployee() throws Exception {
+        when(orderHandler.markOrderReady(100L, 30L))
+                .thenThrow(new OrderNotAssignedToEmployeeException("not assigned to employee"));
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("not assigned to employee"));
+    }
+
+    @Test
+    void markOrderReadyShouldReturn404WhenOrderDoesNotExist() throws Exception {
+        when(orderHandler.markOrderReady(100L, 30L))
+                .thenThrow(new OrderNotFoundException("not found"));
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("not found"));
+    }
+
+    @Test
+    void markOrderReadyShouldReturn404WhenClientDoesNotExist() throws Exception {
+        when(orderHandler.markOrderReady(100L, 30L))
+                .thenThrow(new ClientNotFoundException("client not found"));
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("client not found"));
+    }
+
+    @Test
+    void markOrderReadyShouldReturn409WhenOrderIsNotInPreparation() throws Exception {
+        when(orderHandler.markOrderReady(100L, 30L))
+                .thenThrow(new InvalidOrderStatusException("not in preparation"));
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("not in preparation"));
+    }
+
+    @Test
+    void markOrderReadyShouldReturn503WhenUserServiceIsUnavailable() throws Exception {
+        when(orderHandler.markOrderReady(100L, 30L))
+                .thenThrow(new UserServiceUnavailableException("user service down"));
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("user service down"));
+    }
+
+    @Test
+    void markOrderReadyShouldReturn503WhenMessagingServiceIsUnavailable() throws Exception {
+        when(orderHandler.markOrderReady(100L, 30L))
+                .thenThrow(new MessagingServiceUnavailableException("messaging service down"));
+
+        mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("messaging service down"));
     }
 }

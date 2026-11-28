@@ -21,10 +21,10 @@ class OrderEntityMapperTest {
     private final IOrderEntityMapper mapper = Mappers.getMapper(IOrderEntityMapper.class);
 
     @Test
-    void toOrderEntityShouldMapIdsAndLinkEachDishToTheOrder() {
+    void toOrderEntityShouldMapIdsPinAndLinkEachDishToTheOrder() {
         LocalDateTime date = LocalDateTime.of(2026, 11, 24, 12, 0);
         OrderModel model = new OrderModel(null, 7L, 10L, date, OrderStatus.PENDING, null,
-                List.of(new OrderDishModel(5L, 2), new OrderDishModel(6L, 1)));
+                List.of(new OrderDishModel(5L, 2), new OrderDishModel(6L, 1)), "123456");
 
         OrderEntity entity = mapper.toOrderEntity(model);
 
@@ -32,6 +32,7 @@ class OrderEntityMapperTest {
         assertEquals(10L, entity.getRestaurant().getId());
         assertEquals(OrderStatus.PENDING, entity.getStatus());
         assertEquals(date, entity.getDate());
+        assertEquals("123456", entity.getPin());
         assertEquals(2, entity.getDishes().size());
         assertEquals(5L, entity.getDishes().get(0).getDish().getId());
         assertEquals(2, entity.getDishes().get(0).getQuantity());
@@ -51,11 +52,13 @@ class OrderEntityMapperTest {
         entity.setStatus(OrderStatus.PENDING);
         OrderDishEntity orderDish = new OrderDishEntity(1L, entity, dish, 3);
         entity.setDishes(List.of(orderDish));
+        entity.setPin("654321");
 
         OrderModel model = mapper.toOrderModel(entity);
 
         assertEquals(1L, model.getId());
         assertEquals(10L, model.getRestaurantId());
+        assertEquals("654321", model.getPin());
         assertEquals(5L, model.getDishes().get(0).getDishId());
         assertEquals(3, model.getDishes().get(0).getQuantity());
     }

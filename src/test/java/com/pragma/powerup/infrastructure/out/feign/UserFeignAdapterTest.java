@@ -1,5 +1,6 @@
 package com.pragma.powerup.infrastructure.out.feign;
 
+import com.pragma.powerup.domain.exception.ClientNotFoundException;
 import com.pragma.powerup.domain.exception.OwnerNotFoundException;
 import com.pragma.powerup.domain.exception.UserServiceUnavailableException;
 import com.pragma.powerup.domain.model.Role;
@@ -11,6 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static com.pragma.powerup.domain.util.ClientConstants.CLIENT_NOT_FOUND_MESSAGE;
 import static com.pragma.powerup.domain.util.RestaurantConstants.OWNER_NOT_FOUND_MESSAGE;
 import static com.pragma.powerup.domain.util.RestaurantConstants.USER_SERVICE_UNAVAILABLE_MESSAGE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,6 +67,47 @@ class UserFeignAdapterTest {
 
         UserServiceUnavailableException ex = assertThrows(UserServiceUnavailableException.class,
                 () -> userFeignAdapter.getUserRole(1L));
+
+        assertEquals(USER_SERVICE_UNAVAILABLE_MESSAGE, ex.getMessage());
+    }
+
+    @Test
+    void getUserPhoneShouldReturnThePhoneFromTheClient() {
+        UserPhoneResponseDto response = new UserPhoneResponseDto();
+        response.setId(7L);
+        response.setPhone("+573001234567");
+
+        when(userFeignClient.getUserPhone(7L)).thenReturn(response);
+
+        assertEquals("+573001234567", userFeignAdapter.getUserPhone(7L));
+    }
+
+    @Test
+    void getUserPhoneShouldThrowClientNotFoundWhenClientReturns404() {
+        when(userFeignClient.getUserPhone(7L)).thenThrow(mock(FeignException.NotFound.class));
+
+        ClientNotFoundException ex = assertThrows(ClientNotFoundException.class,
+                () -> userFeignAdapter.getUserPhone(7L));
+
+        assertEquals(CLIENT_NOT_FOUND_MESSAGE, ex.getMessage());
+    }
+
+    @Test
+    void getUserPhoneShouldThrowServiceUnavailableWhenClientFails() {
+        when(userFeignClient.getUserPhone(7L)).thenThrow(mock(FeignException.class));
+
+        UserServiceUnavailableException ex = assertThrows(UserServiceUnavailableException.class,
+                () -> userFeignAdapter.getUserPhone(7L));
+
+        assertEquals(USER_SERVICE_UNAVAILABLE_MESSAGE, ex.getMessage());
+    }
+
+    @Test
+    void getUserPhoneShouldThrowServiceUnavailableWhenConnectionFails() {
+        when(userFeignClient.getUserPhone(7L)).thenThrow(mock(RetryableException.class));
+
+        UserServiceUnavailableException ex = assertThrows(UserServiceUnavailableException.class,
+                () -> userFeignAdapter.getUserPhone(7L));
 
         assertEquals(USER_SERVICE_UNAVAILABLE_MESSAGE, ex.getMessage());
     }
