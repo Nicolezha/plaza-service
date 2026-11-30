@@ -113,4 +113,16 @@ class OrderHandlerTest {
 
         assertEquals(response, result);
     }
+
+    @Test
+    void cancelOrderShouldDelegateAndMapTheResult() {
+        OrderModel model = new OrderModel();
+        OrderResponseDto response = new OrderResponseDto();
+        when(orderStatusServicePort.cancelOrder(100L, 7L)).thenReturn(model);
+        when(orderResponseMapper.toResponse(model)).thenReturn(response);
+
+        OrderResponseDto result = orderHandler.cancelOrder(100L, 7L);
+
+        assertEquals(response, result);
+    }
 }
