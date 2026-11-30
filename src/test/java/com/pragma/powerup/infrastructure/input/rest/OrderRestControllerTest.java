@@ -1,6 +1,7 @@
 package com.pragma.powerup.infrastructure.input.rest;
 
 import com.pragma.powerup.domain.exception.ClientNotFoundException;
+import com.pragma.powerup.domain.exception.InvalidOrderPinException;
 import com.pragma.powerup.domain.exception.InvalidOrderStatusException;
 import com.pragma.powerup.domain.exception.MessagingServiceUnavailableException;
 import com.pragma.powerup.domain.exception.OrderNotAssignedToEmployeeException;
@@ -401,5 +402,110 @@ class OrderRestControllerTest {
         mockMvc.perform(patch(READY_URL).principal(authenticatedAs(30L)))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.message").value("messaging service down"));
+    }
+
+    private static final String DELIVERED_URL = "/api/v1/order/100/delivered";
+    private static final String VALID_PIN_BODY = "{\"pin\": \"123456\"}";
+
+    @Test
+    void markOrderDeliveredShouldReturn200WithTheDeliveredOrder() throws Exception {
+        OrderResponseDto response = new OrderResponseDto();
+        response.setId(100L);
+        response.setStatus(OrderStatus.DELIVERED);
+        response.setEmployeeId(30L);
+        when(orderHandler.markOrderDelivered(100L, 30L, "123456")).thenReturn(response);
+
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_PIN_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100))
+                .andExpect(jsonPath("$.status").value("DELIVERED"))
+                .andExpect(jsonPath("$.employeeId").value(30));
+    }
+
+    @Test
+    void markOrderDeliveredShouldReturn400WhenPinIsBlank() throws Exception {
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"pin\": \"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("pin")));
+
+        verifyNoInteractions(orderHandler);
+    }
+
+    @Test
+    void markOrderDeliveredShouldReturn400WhenPinIsMissing() throws Exception {
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("pin")));
+
+        verifyNoInteractions(orderHandler);
+    }
+
+    @Test
+    void markOrderDeliveredShouldReturn400WhenPinIsInvalid() throws Exception {
+        when(orderHandler.markOrderDelivered(100L, 30L, "123456"))
+                .thenThrow(new InvalidOrderPinException("The security PIN is invalid"));
+
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_PIN_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("The security PIN is invalid"));
+    }
+
+    @Test
+    void markOrderDeliveredShouldReturn403WhenEmployeeIsNotAssignedToARestaurant() throws Exception {
+        when(orderHandler.markOrderDelivered(100L, 30L, "123456"))
+                .thenThrow(new EmployeeNotAssignedException(EMPLOYEE_NOT_ASSIGNED_MESSAGE));
+
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_PIN_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(EMPLOYEE_NOT_ASSIGNED_MESSAGE));
+    }
+
+    @Test
+    void markOrderDeliveredShouldReturn403WhenOrderIsFromAnotherRestaurant() throws Exception {
+        when(orderHandler.markOrderDelivered(100L, 30L, "123456"))
+                .thenThrow(new OrderNotFromRestaurantException("other"));
+
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_PIN_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("other"));
+    }
+
+    @Test
+    void markOrderDeliveredShouldReturn403WhenOrderIsAssignedToAnotherEmployee() throws Exception {
+        when(orderHandler.markOrderDelivered(100L, 30L, "123456"))
+                .thenThrow(new OrderNotAssignedToEmployeeException("not assigned to employee"));
+
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_PIN_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("not assigned to employee"));
+    }
+
+    @Test
+    void markOrderDeliveredShouldReturn404WhenOrderDoesNotExist() throws Exception {
+        when(orderHandler.markOrderDelivered(100L, 30L, "123456"))
+                .thenThrow(new OrderNotFoundException("not found"));
+
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_PIN_BODY))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("not found"));
+    }
+
+    @Test
+    void markOrderDeliveredShouldReturn409WhenOrderIsNotReady() throws Exception {
+        when(orderHandler.markOrderDelivered(100L, 30L, "123456"))
+                .thenThrow(new InvalidOrderStatusException("not ready"));
+
+        mockMvc.perform(patch(DELIVERED_URL).principal(authenticatedAs(30L))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_PIN_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("not ready"));
     }
 }
