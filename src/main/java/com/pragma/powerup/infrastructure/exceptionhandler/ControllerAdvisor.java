@@ -101,4 +101,65 @@ public class ControllerAdvisor {
         return ResponseEntity.badRequest()
                 .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
     }
+
+    @ExceptionHandler(InvalidOrderDataException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidOrderData(InvalidOrderDataException ex) {
+        return ResponseEntity.badRequest()
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(OrderInProgressException.class)
+    public ResponseEntity<Map<String, String>> handleOrderInProgress(OrderInProgressException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(EmployeeAlreadyAssignedException.class)
+    public ResponseEntity<Map<String, String>> handleEmployeeAlreadyAssigned(EmployeeAlreadyAssignedException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(OrderNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleOrderNotFound(OrderNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(OrderNotFromRestaurantException.class)
+    public ResponseEntity<Map<String, String>> handleOrderNotFromRestaurant(OrderNotFromRestaurantException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidOrderStatusException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidOrderStatus(InvalidOrderStatusException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(EmployeeNotAssignedException.class)
+    public ResponseEntity<Map<String, String>> handleEmployeeNotAssigned(EmployeeNotAssignedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(ClientNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleClientNotFound(ClientNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(MessagingServiceUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleMessagingServiceUnavailable(MessagingServiceUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(OrderNotAssignedToEmployeeException.class)
+    public ResponseEntity<Map<String, String>> handleOrderNotAssignedToEmployee(
+            OrderNotAssignedToEmployeeException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
 }

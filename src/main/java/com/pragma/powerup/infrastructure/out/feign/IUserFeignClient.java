@@ -10,4 +10,7 @@ public interface IUserFeignClient {
     @GetMapping("/api/v1/user/{id}")
     UserRoleResponseDto getUserRole(@PathVariable("id") Long id);
 
+    @GetMapping("/api/v1/user/{id}/phone")
+    UserPhoneResponseDto getUserPhone(@PathVariable("id") Long id);
+
 }
