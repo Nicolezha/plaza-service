@@ -1,11 +1,15 @@
 package com.pragma.powerup.infrastructure.configuration;
 
+import com.pragma.powerup.domain.api.ICreateOrderServicePort;
 import com.pragma.powerup.domain.api.IDishServicePort;
-import com.pragma.powerup.domain.api.IOrderServicePort;
+import com.pragma.powerup.domain.api.IOrderQueryServicePort;
+import com.pragma.powerup.domain.api.IOrderStatusServicePort;
 import com.pragma.powerup.domain.api.IRestaurantServicePort;
 import com.pragma.powerup.domain.spi.*;
+import com.pragma.powerup.domain.usecase.CreateOrderUseCase;
 import com.pragma.powerup.domain.usecase.DishUseCase;
-import com.pragma.powerup.domain.usecase.OrderUseCase;
+import com.pragma.powerup.domain.usecase.OrderQueryUseCase;
+import com.pragma.powerup.domain.usecase.OrderStatusUseCase;
 import com.pragma.powerup.domain.usecase.RestaurantUseCase;
 import com.pragma.powerup.domain.validation.DishValidator;
 import com.pragma.powerup.domain.validation.OrderValidator;
@@ -113,11 +117,21 @@ public class BeanConfiguration {
     }
 
     @Bean
-    public IOrderServicePort orderServicePort() {
-        return new OrderUseCase(orderPersistencePort(), restaurantPersistencePort(),
-                dishPersistencePort(), employeeRestaurantPersistencePort(),
-                orderValidator(), paginationValidator(), pinGeneratorPort(),
-                userClientPort(), notificationPort());
+    public ICreateOrderServicePort createOrderServicePort() {
+        return new CreateOrderUseCase(orderPersistencePort(), restaurantPersistencePort(),
+                dishPersistencePort(), orderValidator());
+    }
+
+    @Bean
+    public IOrderQueryServicePort orderQueryServicePort() {
+        return new OrderQueryUseCase(orderPersistencePort(), employeeRestaurantPersistencePort(),
+                paginationValidator());
+    }
+
+    @Bean
+    public IOrderStatusServicePort orderStatusServicePort() {
+        return new OrderStatusUseCase(orderPersistencePort(), employeeRestaurantPersistencePort(),
+                orderValidator(), pinGeneratorPort(), userClientPort(), notificationPort());
     }
 
     @Bean

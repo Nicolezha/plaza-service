@@ -7,7 +7,9 @@ import com.pragma.powerup.application.dto.response.PageResponseDto;
 import com.pragma.powerup.application.handler.IOrderHandler;
 import com.pragma.powerup.application.mapper.IOrderRequestMapper;
 import com.pragma.powerup.application.mapper.IOrderResponseMapper;
-import com.pragma.powerup.domain.api.IOrderServicePort;
+import com.pragma.powerup.domain.api.ICreateOrderServicePort;
+import com.pragma.powerup.domain.api.IOrderQueryServicePort;
+import com.pragma.powerup.domain.api.IOrderStatusServicePort;
 import com.pragma.powerup.domain.model.OrderModel;
 import com.pragma.powerup.domain.model.OrderStatus;
 import com.pragma.powerup.domain.model.PageModel;
@@ -22,7 +24,9 @@ import java.util.List;
 @Transactional
 public class OrderHandler implements IOrderHandler {
 
-    private final IOrderServicePort orderServicePort;
+    private final ICreateOrderServicePort createOrderServicePort;
+    private final IOrderQueryServicePort orderQueryServicePort;
+    private final IOrderStatusServicePort orderStatusServicePort;
     private final IOrderRequestMapper orderRequestMapper;
     private final IOrderResponseMapper orderResponseMapper;
 
@@ -30,14 +34,14 @@ public class OrderHandler implements IOrderHandler {
     public void createOrder(OrderRequestDto orderRequestDto, Long clientId) {
         OrderModel order = orderRequestMapper.toOrder(orderRequestDto);
 
-        orderServicePort.createOrder(order, clientId);
+        createOrderServicePort.createOrder(order, clientId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResponseDto<OrderResponseDto> getOrdersByStatus(OrderStatus status, Long employeeId,
                                                                PageRequestDto pageRequestDto) {
-        PageModel<OrderModel> pageModel = orderServicePort.getOrdersByStatus(status, employeeId,
+        PageModel<OrderModel> pageModel = orderQueryServicePort.getOrdersByStatus(status, employeeId,
                 pageRequestDto.getPage(), pageRequestDto.getSize());
 
         List<OrderResponseDto> content = pageModel.getContent().stream()
@@ -50,16 +54,16 @@ public class OrderHandler implements IOrderHandler {
 
     @Override
     public OrderResponseDto assignOrder(Long orderId, Long employeeId) {
-        return orderResponseMapper.toResponse(orderServicePort.assignOrder(orderId, employeeId));
+        return orderResponseMapper.toResponse(orderStatusServicePort.assignOrder(orderId, employeeId));
     }
 
     @Override
     public OrderResponseDto markOrderReady(Long orderId, Long employeeId) {
-        return orderResponseMapper.toResponse(orderServicePort.markOrderReady(orderId, employeeId));
+        return orderResponseMapper.toResponse(orderStatusServicePort.markOrderReady(orderId, employeeId));
     }
 
     @Override
     public OrderResponseDto markOrderDelivered(Long orderId, Long employeeId, String pin) {
-        return orderResponseMapper.toResponse(orderServicePort.markOrderDelivered(orderId, employeeId, pin));
+        return orderResponseMapper.toResponse(orderStatusServicePort.markOrderDelivered(orderId, employeeId, pin));
     }
 }
