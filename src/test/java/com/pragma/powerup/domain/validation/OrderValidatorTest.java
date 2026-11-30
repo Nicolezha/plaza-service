@@ -1,6 +1,7 @@
 package com.pragma.powerup.domain.validation;
 
 import com.pragma.powerup.domain.exception.InvalidOrderDataException;
+import com.pragma.powerup.domain.exception.InvalidOrderPinException;
 import com.pragma.powerup.domain.model.OrderDishModel;
 import com.pragma.powerup.domain.model.OrderModel;
 import org.junit.jupiter.api.Test;
@@ -79,5 +80,57 @@ class OrderValidatorTest {
                 () -> orderValidator.validate(order));
 
         assertEquals(DUPLICATED_DISH_MESSAGE, ex.getMessage());
+    }
+
+    @Test
+    void validatePinOrderShouldPassWhenPinMatches() {
+        OrderModel order = new OrderModel();
+        order.setPin("123456");
+
+        assertDoesNotThrow(() -> orderValidator.validatePinOrder(order, "123456"));
+    }
+
+    @Test
+    void validatePinOrderShouldThrowWhenOrderPinIsNull() {
+        OrderModel order = new OrderModel();
+        order.setPin(null);
+
+        InvalidOrderPinException ex = assertThrows(InvalidOrderPinException.class,
+                () -> orderValidator.validatePinOrder(order, "123456"));
+
+        assertEquals(INVALID_ORDER_PIN_MESSAGE, ex.getMessage());
+    }
+
+    @Test
+    void validatePinOrderShouldThrowWhenProvidedPinIsNull() {
+        OrderModel order = new OrderModel();
+        order.setPin("123456");
+
+        InvalidOrderPinException ex = assertThrows(InvalidOrderPinException.class,
+                () -> orderValidator.validatePinOrder(order, null));
+
+        assertEquals(INVALID_ORDER_PIN_MESSAGE, ex.getMessage());
+    }
+
+    @Test
+    void validatePinOrderShouldThrowWhenProvidedPinIsBlank() {
+        OrderModel order = new OrderModel();
+        order.setPin("123456");
+
+        InvalidOrderPinException ex = assertThrows(InvalidOrderPinException.class,
+                () -> orderValidator.validatePinOrder(order, "   "));
+
+        assertEquals(INVALID_ORDER_PIN_MESSAGE, ex.getMessage());
+    }
+
+    @Test
+    void validatePinOrderShouldThrowWhenPinDoesNotMatch() {
+        OrderModel order = new OrderModel();
+        order.setPin("123456");
+
+        InvalidOrderPinException ex = assertThrows(InvalidOrderPinException.class,
+                () -> orderValidator.validatePinOrder(order, "654321"));
+
+        assertEquals(INVALID_ORDER_PIN_MESSAGE, ex.getMessage());
     }
 }

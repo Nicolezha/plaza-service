@@ -93,4 +93,16 @@ class OrderHandlerTest {
 
         assertEquals(response, result);
     }
+
+    @Test
+    void markOrderDeliveredShouldDelegateAndMapTheResult() {
+        OrderModel model = new OrderModel();
+        OrderResponseDto response = new OrderResponseDto();
+        when(orderServicePort.markOrderDelivered(100L, 30L, "123456")).thenReturn(model);
+        when(orderResponseMapper.toResponse(model)).thenReturn(response);
+
+        OrderResponseDto result = orderHandler.markOrderDelivered(100L, 30L, "123456");
+
+        assertEquals(response, result);
+    }
 }

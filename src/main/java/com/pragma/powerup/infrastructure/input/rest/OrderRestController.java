@@ -1,5 +1,6 @@
 package com.pragma.powerup.infrastructure.input.rest;
 
+import com.pragma.powerup.application.dto.request.DeliverOrderRequestDto;
 import com.pragma.powerup.application.dto.request.OrderRequestDto;
 import com.pragma.powerup.application.dto.request.PageRequestDto;
 import com.pragma.powerup.application.dto.response.OrderResponseDto;
@@ -91,5 +92,24 @@ public class OrderRestController {
                                                            Authentication authentication) {
         Long employeeId = (Long) authentication.getDetails();
         return ResponseEntity.ok(orderHandler.markOrderReady(orderId, employeeId));
+    }
+
+    @Operation(summary = "Mark an order ready as DELIVERED")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Order marked as delivered"),
+            @ApiResponse(responseCode = "400", description = "Invalid or missing PIN", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Missing, invalid or expired token", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Employee without restaurant, order from another restaurant, or order assigned to another employee", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Order not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "The order is not ready", content = @Content)
+
+    })
+    @PatchMapping("/{orderId}/delivered")
+    public ResponseEntity<OrderResponseDto> markOrderDelivered(@PathVariable Long orderId, Authentication authentication,
+                                                               @Valid @RequestBody DeliverOrderRequestDto deliverOrderRequestDto){
+
+        Long employeeId = (Long) authentication.getDetails();
+
+        return ResponseEntity.ok(orderHandler.markOrderDelivered(orderId, employeeId, deliverOrderRequestDto.getPin()));
     }
 }

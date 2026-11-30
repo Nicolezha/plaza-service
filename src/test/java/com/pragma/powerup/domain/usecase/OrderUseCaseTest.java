@@ -1,5 +1,6 @@
 package com.pragma.powerup.domain.usecase;
 
+import com.pragma.powerup.domain.exception.InvalidOrderPinException;
 import com.pragma.powerup.domain.exception.InvalidOrderStatusException;
 import com.pragma.powerup.domain.exception.OrderNotAssignedToEmployeeException;
 import com.pragma.powerup.domain.exception.OrderNotFoundException;
@@ -441,8 +442,113 @@ class OrderUseCaseTest {
         OrderNotAssignedToEmployeeException ex = assertThrows(OrderNotAssignedToEmployeeException.class,
                 () -> orderUseCase.markOrderReady(ORDER_ID, EMPLOYEE_ID));
 
-        assertEquals(ORDER_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE, ex.getMessage());
+        assertEquals(ORDER_IN_PREPARATION_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
         verifyNoInteractions(userClientPort, pinGeneratorPort, notificationPort);
+    }
+
+    @Test
+    void markOrderDeliveredShouldUpdateStatusToDeliveredWhenPinIsValid() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.READY);
+        order.setEmployeeId(EMPLOYEE_ID);
+        order.setPin("123456");
+        givenEmployeeOfRestaurant();
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        when(orderPersistencePort.updateOrder(order)).thenReturn(order);
+
+        OrderModel result = orderUseCase.markOrderDelivered(ORDER_ID, EMPLOYEE_ID, "123456");
+
+        assertSame(order, result);
+        assertEquals(OrderStatus.DELIVERED, result.getStatus());
+        InOrder inOrder = inOrder(orderValidator, orderPersistencePort);
+        inOrder.verify(orderValidator).validatePinOrder(order, "123456");
+        inOrder.verify(orderPersistencePort).updateOrder(order);
+    }
+
+    @Test
+    void markOrderDeliveredShouldThrowWhenEmployeeIsNotAssignedToARestaurant() {
+        when(employeeRestaurantPersistencePort.findRestaurantIdByEmployeeId(EMPLOYEE_ID))
+                .thenReturn(Optional.empty());
+
+        EmployeeNotAssignedException ex = assertThrows(EmployeeNotAssignedException.class,
+                () -> orderUseCase.markOrderDelivered(ORDER_ID, EMPLOYEE_ID, "123456"));
+
+        assertEquals(EMPLOYEE_NOT_ASSIGNED_MESSAGE, ex.getMessage());
+        verifyNoInteractions(orderPersistencePort, orderValidator);
+    }
+
+    @Test
+    void markOrderDeliveredShouldThrowWhenOrderDoesNotExist() {
+        givenEmployeeOfRestaurant();
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.empty());
+
+        OrderNotFoundException ex = assertThrows(OrderNotFoundException.class,
+                () -> orderUseCase.markOrderDelivered(ORDER_ID, EMPLOYEE_ID, "123456"));
+
+        assertEquals(ORDER_NOT_FOUND_MESSAGE, ex.getMessage());
+        verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(orderValidator);
+    }
+
+    @Test
+    void markOrderDeliveredShouldThrowWhenOrderBelongsToAnotherRestaurant() {
+        givenEmployeeOfRestaurant();
+        when(orderPersistencePort.findById(ORDER_ID))
+                .thenReturn(Optional.of(storedOrder(OTHER_RESTAURANT_ID, OrderStatus.READY)));
+
+        OrderNotFromRestaurantException ex = assertThrows(OrderNotFromRestaurantException.class,
+                () -> orderUseCase.markOrderDelivered(ORDER_ID, EMPLOYEE_ID, "123456"));
+
+        assertEquals(ORDER_NOT_FROM_EMPLOYEE_RESTAURANT_MESSAGE, ex.getMessage());
+        verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(orderValidator);
+    }
+
+    @Test
+    void markOrderDeliveredShouldThrowWhenOrderIsNotReady() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.IN_PREPARATION);
+        order.setEmployeeId(EMPLOYEE_ID);
+        givenEmployeeOfRestaurant();
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        InvalidOrderStatusException ex = assertThrows(InvalidOrderStatusException.class,
+                () -> orderUseCase.markOrderDelivered(ORDER_ID, EMPLOYEE_ID, "123456"));
+
+        assertEquals(ORDER_NOT_READY_MESSAGE, ex.getMessage());
+        verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(orderValidator);
+    }
+
+    @Test
+    void markOrderDeliveredShouldThrowWhenOrderIsAssignedToAnotherEmployee() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.READY);
+        order.setEmployeeId(99L);
+        givenEmployeeOfRestaurant();
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        OrderNotAssignedToEmployeeException ex = assertThrows(OrderNotAssignedToEmployeeException.class,
+                () -> orderUseCase.markOrderDelivered(ORDER_ID, EMPLOYEE_ID, "123456"));
+
+        assertEquals(ORDER_READY_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE, ex.getMessage());
+        verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(orderValidator);
+    }
+
+    @Test
+    void markOrderDeliveredShouldThrowWhenPinIsInvalid() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.READY);
+        order.setEmployeeId(EMPLOYEE_ID);
+        order.setPin("123456");
+        givenEmployeeOfRestaurant();
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        doThrow(new InvalidOrderPinException(INVALID_ORDER_PIN_MESSAGE))
+                .when(orderValidator).validatePinOrder(order, "999999");
+
+        InvalidOrderPinException ex = assertThrows(InvalidOrderPinException.class,
+                () -> orderUseCase.markOrderDelivered(ORDER_ID, EMPLOYEE_ID, "999999"));
+
+        assertEquals(INVALID_ORDER_PIN_MESSAGE, ex.getMessage());
+        assertEquals(OrderStatus.READY, order.getStatus());
+        verify(orderPersistencePort, never()).updateOrder(any());
     }
 }

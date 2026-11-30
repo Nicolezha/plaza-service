@@ -117,7 +117,7 @@ public class OrderUseCase implements IOrderServicePort {
         }
 
         if (!employeeId.equals(order.getEmployeeId())) {
-            throw new OrderNotAssignedToEmployeeException(ORDER_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE);
+            throw new OrderNotAssignedToEmployeeException(ORDER_IN_PREPARATION_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE);
         }
 
         String phone = userClientPort.getUserPhone(order.getClientId());
@@ -128,6 +128,25 @@ public class OrderUseCase implements IOrderServicePort {
 
         notificationPort.notifyOrderReady(phone, ORDER_READY_MESSAGE + order.getPin());
         return updated;
+    }
+
+    @Override
+    public OrderModel markOrderDelivered(Long orderId, Long employeeId, String pin) {
+        OrderModel order = findOrderOfRestaurant(orderId, employeeId);
+
+        if(order.getStatus() != OrderStatus.READY){
+            throw new InvalidOrderStatusException(ORDER_NOT_READY_MESSAGE);
+        }
+
+        if (!employeeId.equals(order.getEmployeeId())) {
+            throw new OrderNotAssignedToEmployeeException(ORDER_READY_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE);
+        }
+
+        orderValidator.validatePinOrder(order, pin);
+
+        order.setStatus(OrderStatus.DELIVERED);
+
+        return orderPersistencePort.updateOrder(order);
     }
 
     private Long findEmployeeRestaurantId(Long employeeId) {

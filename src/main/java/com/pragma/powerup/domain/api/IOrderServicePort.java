@@ -13,4 +13,6 @@ public interface IOrderServicePort {
     OrderModel assignOrder(Long orderId, Long employeeId);
 
     OrderModel markOrderReady(Long orderId, Long employeeId);
+
+    OrderModel markOrderDelivered(Long orderId, Long employeeId, String pin);
 }

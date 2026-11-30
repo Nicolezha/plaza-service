@@ -15,4 +15,6 @@ public interface IOrderHandler {
     OrderResponseDto assignOrder(Long orderId, Long employeeId);
 
     OrderResponseDto markOrderReady(Long orderId, Long employeeId);
+
+    OrderResponseDto markOrderDelivered(Long orderId, Long employeeId, String pin);
 }
