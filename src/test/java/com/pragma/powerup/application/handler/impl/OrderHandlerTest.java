@@ -7,7 +7,9 @@ import com.pragma.powerup.application.dto.response.OrderResponseDto;
 import com.pragma.powerup.application.dto.response.PageResponseDto;
 import com.pragma.powerup.application.mapper.IOrderRequestMapper;
 import com.pragma.powerup.application.mapper.IOrderResponseMapper;
-import com.pragma.powerup.domain.api.IOrderServicePort;
+import com.pragma.powerup.domain.api.ICreateOrderServicePort;
+import com.pragma.powerup.domain.api.IOrderQueryServicePort;
+import com.pragma.powerup.domain.api.IOrderStatusServicePort;
 import com.pragma.powerup.domain.model.OrderModel;
 import com.pragma.powerup.domain.model.OrderStatus;
 import com.pragma.powerup.domain.model.PageModel;
@@ -28,7 +30,13 @@ import static org.mockito.Mockito.when;
 class OrderHandlerTest {
 
     @Mock
-    private IOrderServicePort orderServicePort;
+    private ICreateOrderServicePort createOrderServicePort;
+
+    @Mock
+    private IOrderQueryServicePort orderQueryServicePort;
+
+    @Mock
+    private IOrderStatusServicePort orderStatusServicePort;
 
     @Mock
     private IOrderRequestMapper orderRequestMapper;
@@ -47,7 +55,7 @@ class OrderHandlerTest {
 
         orderHandler.createOrder(request, 7L);
 
-        verify(orderServicePort).createOrder(model, 7L);
+        verify(createOrderServicePort).createOrder(model, 7L);
     }
 
     @Test
@@ -57,7 +65,7 @@ class OrderHandlerTest {
         pageRequest.setSize(5);
         OrderModel model = new OrderModel();
         OrderResponseDto response = new OrderResponseDto();
-        when(orderServicePort.getOrdersByStatus(OrderStatus.READY, 30L, 1, 5))
+        when(orderQueryServicePort.getOrdersByStatus(OrderStatus.READY, 30L, 1, 5))
                 .thenReturn(new PageModel<>(List.of(model), 1, 5, 6, 2));
         when(orderResponseMapper.toResponse(model)).thenReturn(response);
 
@@ -74,7 +82,7 @@ class OrderHandlerTest {
     void assignOrderShouldDelegateAndMapTheResult() {
         OrderModel model = new OrderModel();
         OrderResponseDto response = new OrderResponseDto();
-        when(orderServicePort.assignOrder(100L, 30L)).thenReturn(model);
+        when(orderStatusServicePort.assignOrder(100L, 30L)).thenReturn(model);
         when(orderResponseMapper.toResponse(model)).thenReturn(response);
 
         OrderResponseDto result = orderHandler.assignOrder(100L, 30L);
@@ -86,7 +94,7 @@ class OrderHandlerTest {
     void markOrderReadyShouldDelegateAndMapTheResult() {
         OrderModel model = new OrderModel();
         OrderResponseDto response = new OrderResponseDto();
-        when(orderServicePort.markOrderReady(100L, 30L)).thenReturn(model);
+        when(orderStatusServicePort.markOrderReady(100L, 30L)).thenReturn(model);
         when(orderResponseMapper.toResponse(model)).thenReturn(response);
 
         OrderResponseDto result = orderHandler.markOrderReady(100L, 30L);
@@ -98,7 +106,7 @@ class OrderHandlerTest {
     void markOrderDeliveredShouldDelegateAndMapTheResult() {
         OrderModel model = new OrderModel();
         OrderResponseDto response = new OrderResponseDto();
-        when(orderServicePort.markOrderDelivered(100L, 30L, "123456")).thenReturn(model);
+        when(orderStatusServicePort.markOrderDelivered(100L, 30L, "123456")).thenReturn(model);
         when(orderResponseMapper.toResponse(model)).thenReturn(response);
 
         OrderResponseDto result = orderHandler.markOrderDelivered(100L, 30L, "123456");
