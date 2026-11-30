@@ -66,4 +66,9 @@ public class OrderHandler implements IOrderHandler {
     public OrderResponseDto markOrderDelivered(Long orderId, Long employeeId, String pin) {
         return orderResponseMapper.toResponse(orderStatusServicePort.markOrderDelivered(orderId, employeeId, pin));
     }
+
+    @Override
+    public OrderResponseDto cancelOrder(Long orderId, Long clientId) {
+        return orderResponseMapper.toResponse(orderStatusServicePort.cancelOrder(orderId, clientId));
+    }
 }

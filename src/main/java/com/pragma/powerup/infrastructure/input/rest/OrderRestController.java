@@ -112,4 +112,19 @@ public class OrderRestController {
 
         return ResponseEntity.ok(orderHandler.markOrderDelivered(orderId, employeeId, deliverOrderRequestDto.getPin()));
     }
+
+    @Operation(summary = "Cancel a pending order placed by the authenticated client")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Order cancelled"),
+            @ApiResponse(responseCode = "401", description = "Missing, invalid or expired token", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Only the client who placed the order can cancel it", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Order not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "The order is not pending and cannot be cancelled", content = @Content)
+    })
+    @PatchMapping("/{orderId}/cancel")
+    public ResponseEntity<OrderResponseDto> cancelOrder(@PathVariable Long orderId,
+                                                        Authentication authentication) {
+        Long clientId = (Long) authentication.getDetails();
+        return ResponseEntity.ok(orderHandler.cancelOrder(orderId, clientId));
+    }
 }

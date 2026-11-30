@@ -5,6 +5,7 @@ import com.pragma.powerup.domain.exception.EmployeeNotAssignedException;
 import com.pragma.powerup.domain.exception.InvalidOrderStatusException;
 import com.pragma.powerup.domain.exception.OrderNotAssignedToEmployeeException;
 import com.pragma.powerup.domain.exception.OrderNotFoundException;
+import com.pragma.powerup.domain.exception.OrderNotFromClientException;
 import com.pragma.powerup.domain.exception.OrderNotFromRestaurantException;
 import com.pragma.powerup.domain.model.OrderModel;
 import com.pragma.powerup.domain.model.OrderStatus;
@@ -16,8 +17,10 @@ import com.pragma.powerup.domain.spi.IUserClientPort;
 import com.pragma.powerup.domain.validation.OrderValidator;
 
 import static com.pragma.powerup.domain.util.EmployeeConstants.EMPLOYEE_NOT_ASSIGNED_MESSAGE;
+import static com.pragma.powerup.domain.util.OrderConstants.ORDER_CANNOT_BE_CANCELLED_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_IN_PREPARATION_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FOUND_MESSAGE;
+import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FROM_CLIENT_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FROM_EMPLOYEE_RESTAURANT_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_IN_PREPARATION_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_PENDING_MESSAGE;
@@ -99,6 +102,24 @@ public class OrderStatusUseCase implements IOrderStatusServicePort {
         orderValidator.validatePinOrder(order, pin);
 
         order.setStatus(OrderStatus.DELIVERED);
+
+        return orderPersistencePort.updateOrder(order);
+    }
+
+    @Override
+    public OrderModel cancelOrder(Long orderId, Long clientId) {
+        OrderModel order = orderPersistencePort.findById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException(ORDER_NOT_FOUND_MESSAGE));
+
+        if (!clientId.equals(order.getClientId())) {
+            throw new OrderNotFromClientException(ORDER_NOT_FROM_CLIENT_MESSAGE);
+        }
+
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new InvalidOrderStatusException(ORDER_CANNOT_BE_CANCELLED_MESSAGE);
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
 
         return orderPersistencePort.updateOrder(order);
     }

@@ -54,4 +54,10 @@ public class OrderConstants {
 
     public static final String ORDER_READY_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE =
             "Only the employee assigned to the order can mark it as delivered";
+
+    public static final String ORDER_NOT_FROM_CLIENT_MESSAGE =
+            "Only the client who placed the order can cancel it";
+
+    public static final String ORDER_CANNOT_BE_CANCELLED_MESSAGE =
+            "Lo sentimos, tu pedido ya está en preparación y no puede cancelarse";
 }
