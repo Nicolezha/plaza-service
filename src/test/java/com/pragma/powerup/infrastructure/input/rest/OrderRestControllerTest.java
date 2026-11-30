@@ -6,6 +6,7 @@ import com.pragma.powerup.domain.exception.InvalidOrderStatusException;
 import com.pragma.powerup.domain.exception.MessagingServiceUnavailableException;
 import com.pragma.powerup.domain.exception.OrderNotAssignedToEmployeeException;
 import com.pragma.powerup.domain.exception.OrderNotFoundException;
+import com.pragma.powerup.domain.exception.OrderNotFromClientException;
 import com.pragma.powerup.domain.exception.OrderNotFromRestaurantException;
 import com.pragma.powerup.domain.exception.UserServiceUnavailableException;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -45,7 +46,9 @@ import static com.pragma.powerup.domain.util.DishConstants.RESTAURANT_NOT_FOUND_
 import static com.pragma.powerup.domain.util.EmployeeConstants.EMPLOYEE_NOT_ASSIGNED_MESSAGE;
 import static com.pragma.powerup.domain.util.PaginationConstants.SIZE_INVALID_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.DISH_NOT_FROM_RESTAURANT_MESSAGE;
+import static com.pragma.powerup.domain.util.OrderConstants.ORDER_CANNOT_BE_CANCELLED_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_IN_PROGRESS_MESSAGE;
+import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FROM_CLIENT_MESSAGE;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -507,5 +510,52 @@ class OrderRestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(VALID_PIN_BODY))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("not ready"));
+    }
+
+    private static final String CANCEL_URL = "/api/v1/order/100/cancel";
+
+    @Test
+    void cancelOrderShouldReturn200WithTheCancelledOrder() throws Exception {
+        OrderResponseDto response = new OrderResponseDto();
+        response.setId(100L);
+        response.setClientId(7L);
+        response.setStatus(OrderStatus.CANCELLED);
+        when(orderHandler.cancelOrder(100L, 7L)).thenReturn(response);
+
+        mockMvc.perform(patch(CANCEL_URL).principal(authenticatedAs(7L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100))
+                .andExpect(jsonPath("$.clientId").value(7))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void cancelOrderShouldReturn403WhenOrderBelongsToAnotherClient() throws Exception {
+        when(orderHandler.cancelOrder(100L, 7L))
+                .thenThrow(new OrderNotFromClientException(ORDER_NOT_FROM_CLIENT_MESSAGE));
+
+        mockMvc.perform(patch(CANCEL_URL).principal(authenticatedAs(7L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ORDER_NOT_FROM_CLIENT_MESSAGE));
+    }
+
+    @Test
+    void cancelOrderShouldReturn404WhenOrderDoesNotExist() throws Exception {
+        when(orderHandler.cancelOrder(100L, 7L))
+                .thenThrow(new OrderNotFoundException("not found"));
+
+        mockMvc.perform(patch(CANCEL_URL).principal(authenticatedAs(7L)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("not found"));
+    }
+
+    @Test
+    void cancelOrderShouldReturn409WhenOrderIsNotPending() throws Exception {
+        when(orderHandler.cancelOrder(100L, 7L))
+                .thenThrow(new InvalidOrderStatusException(ORDER_CANNOT_BE_CANCELLED_MESSAGE));
+
+        mockMvc.perform(patch(CANCEL_URL).principal(authenticatedAs(7L)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ORDER_CANNOT_BE_CANCELLED_MESSAGE));
     }
 }

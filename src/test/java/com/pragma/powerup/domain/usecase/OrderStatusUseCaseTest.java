@@ -5,6 +5,7 @@ import com.pragma.powerup.domain.exception.InvalidOrderPinException;
 import com.pragma.powerup.domain.exception.InvalidOrderStatusException;
 import com.pragma.powerup.domain.exception.OrderNotAssignedToEmployeeException;
 import com.pragma.powerup.domain.exception.OrderNotFoundException;
+import com.pragma.powerup.domain.exception.OrderNotFromClientException;
 import com.pragma.powerup.domain.exception.OrderNotFromRestaurantException;
 import com.pragma.powerup.domain.model.OrderModel;
 import com.pragma.powerup.domain.model.OrderStatus;
@@ -25,8 +26,10 @@ import java.util.Optional;
 
 import static com.pragma.powerup.domain.util.EmployeeConstants.EMPLOYEE_NOT_ASSIGNED_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.INVALID_ORDER_PIN_MESSAGE;
+import static com.pragma.powerup.domain.util.OrderConstants.ORDER_CANNOT_BE_CANCELLED_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_IN_PREPARATION_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FOUND_MESSAGE;
+import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FROM_CLIENT_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FROM_EMPLOYEE_RESTAURANT_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_IN_PREPARATION_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_PENDING_MESSAGE;
@@ -347,6 +350,101 @@ class OrderStatusUseCaseTest {
 
         assertEquals(INVALID_ORDER_PIN_MESSAGE, ex.getMessage());
         assertEquals(OrderStatus.READY, order.getStatus());
+        verify(orderPersistencePort, never()).updateOrder(any());
+    }
+
+    @Test
+    void cancelOrderShouldUpdateStatusToCancelledWhenOrderIsPendingAndBelongsToClient() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.PENDING);
+        order.setClientId(CLIENT_ID);
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        when(orderPersistencePort.updateOrder(order)).thenReturn(order);
+
+        OrderModel result = orderStatusUseCase.cancelOrder(ORDER_ID, CLIENT_ID);
+
+        assertSame(order, result);
+        assertEquals(OrderStatus.CANCELLED, result.getStatus());
+        verify(orderPersistencePort).updateOrder(order);
+    }
+
+    @Test
+    void cancelOrderShouldThrowWhenOrderDoesNotExist() {
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.empty());
+
+        OrderNotFoundException ex = assertThrows(OrderNotFoundException.class,
+                () -> orderStatusUseCase.cancelOrder(ORDER_ID, CLIENT_ID));
+
+        assertEquals(ORDER_NOT_FOUND_MESSAGE, ex.getMessage());
+        verify(orderPersistencePort, never()).updateOrder(any());
+    }
+
+    @Test
+    void cancelOrderShouldThrowWhenOrderBelongsToAnotherClient() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.PENDING);
+        order.setClientId(99L);
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        OrderNotFromClientException ex = assertThrows(OrderNotFromClientException.class,
+                () -> orderStatusUseCase.cancelOrder(ORDER_ID, CLIENT_ID));
+
+        assertEquals(ORDER_NOT_FROM_CLIENT_MESSAGE, ex.getMessage());
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+        verify(orderPersistencePort, never()).updateOrder(any());
+    }
+
+    @Test
+    void cancelOrderShouldThrowWhenOrderIsInPreparation() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.IN_PREPARATION);
+        order.setClientId(CLIENT_ID);
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        InvalidOrderStatusException ex = assertThrows(InvalidOrderStatusException.class,
+                () -> orderStatusUseCase.cancelOrder(ORDER_ID, CLIENT_ID));
+
+        assertEquals(ORDER_CANNOT_BE_CANCELLED_MESSAGE, ex.getMessage());
+        assertEquals(OrderStatus.IN_PREPARATION, order.getStatus());
+        verify(orderPersistencePort, never()).updateOrder(any());
+    }
+
+    @Test
+    void cancelOrderShouldThrowWhenOrderIsReady() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.READY);
+        order.setClientId(CLIENT_ID);
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        InvalidOrderStatusException ex = assertThrows(InvalidOrderStatusException.class,
+                () -> orderStatusUseCase.cancelOrder(ORDER_ID, CLIENT_ID));
+
+        assertEquals(ORDER_CANNOT_BE_CANCELLED_MESSAGE, ex.getMessage());
+        assertEquals(OrderStatus.READY, order.getStatus());
+        verify(orderPersistencePort, never()).updateOrder(any());
+    }
+
+    @Test
+    void cancelOrderShouldThrowWhenOrderIsDelivered() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.DELIVERED);
+        order.setClientId(CLIENT_ID);
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        InvalidOrderStatusException ex = assertThrows(InvalidOrderStatusException.class,
+                () -> orderStatusUseCase.cancelOrder(ORDER_ID, CLIENT_ID));
+
+        assertEquals(ORDER_CANNOT_BE_CANCELLED_MESSAGE, ex.getMessage());
+        assertEquals(OrderStatus.DELIVERED, order.getStatus());
+        verify(orderPersistencePort, never()).updateOrder(any());
+    }
+
+    @Test
+    void cancelOrderShouldThrowWhenOrderIsAlreadyCancelled() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.CANCELLED);
+        order.setClientId(CLIENT_ID);
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        InvalidOrderStatusException ex = assertThrows(InvalidOrderStatusException.class,
+                () -> orderStatusUseCase.cancelOrder(ORDER_ID, CLIENT_ID));
+
+        assertEquals(ORDER_CANNOT_BE_CANCELLED_MESSAGE, ex.getMessage());
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
         verify(orderPersistencePort, never()).updateOrder(any());
     }
 }

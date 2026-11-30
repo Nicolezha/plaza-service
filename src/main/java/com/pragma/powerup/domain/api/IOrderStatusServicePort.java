@@ -9,4 +9,6 @@ public interface IOrderStatusServicePort {
     OrderModel markOrderReady(Long orderId, Long employeeId);
 
     OrderModel markOrderDelivered(Long orderId, Long employeeId, String pin);
+
+    OrderModel cancelOrder(Long orderId, Long clientId);
 }
