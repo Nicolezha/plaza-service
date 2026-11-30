@@ -162,4 +162,10 @@ public class ControllerAdvisor {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
     }
+
+    @ExceptionHandler(InvalidOrderPinException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidOrderPin(InvalidOrderPinException ex){
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
 }

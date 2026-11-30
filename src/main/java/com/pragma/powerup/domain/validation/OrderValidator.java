@@ -1,6 +1,7 @@
 package com.pragma.powerup.domain.validation;
 
 import com.pragma.powerup.domain.exception.InvalidOrderDataException;
+import com.pragma.powerup.domain.exception.InvalidOrderPinException;
 import com.pragma.powerup.domain.model.OrderDishModel;
 import com.pragma.powerup.domain.model.OrderModel;
 
@@ -27,6 +28,14 @@ public class OrderValidator {
             if (!dishIds.add(orderDish.getDishId())) {
                 throw new InvalidOrderDataException(DUPLICATED_DISH_MESSAGE);
             }
+        }
+    }
+
+    public void validatePinOrder(OrderModel order, String pin){
+
+        if(order.getPin() == null || pin == null ||
+                pin.isBlank() || !order.getPin().equals(pin)){
+            throw new InvalidOrderPinException(INVALID_ORDER_PIN_MESSAGE);
         }
     }
 }

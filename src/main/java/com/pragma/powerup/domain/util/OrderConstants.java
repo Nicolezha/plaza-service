@@ -43,6 +43,15 @@ public class OrderConstants {
 
     public static final String ORDER_READY_MESSAGE = "Your order is ready. Your pickup PIN is: ";
 
-    public static final String ORDER_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE =
+    public static final String ORDER_IN_PREPARATION_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE =
             "Only the employee assigned to the order can mark it as ready";
+
+    public static final String ORDER_NOT_READY_MESSAGE =
+            "Only orders ready can be marked as delivered";
+
+    public static final String INVALID_ORDER_PIN_MESSAGE =
+            "The security PIN is invalid";
+
+    public static final String ORDER_READY_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE =
+            "Only the employee assigned to the order can mark it as delivered";
 }
