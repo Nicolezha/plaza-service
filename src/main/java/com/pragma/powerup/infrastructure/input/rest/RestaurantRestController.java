@@ -5,6 +5,7 @@ import com.pragma.powerup.application.dto.request.PageRequestDto;
 import com.pragma.powerup.application.dto.request.RestaurantRequestDto;
 import com.pragma.powerup.application.dto.response.PageResponseDto;
 import com.pragma.powerup.application.dto.response.RestaurantListResponseDto;
+import com.pragma.powerup.application.dto.response.RestaurantOwnerResponseDto;
 import com.pragma.powerup.application.handler.IRestaurantHandler;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -47,6 +48,19 @@ public class RestaurantRestController {
     public ResponseEntity<PageResponseDto<RestaurantListResponseDto>> getRestaurants(
             @ParameterObject PageRequestDto pageRequest) {
         return ResponseEntity.ok(restaurantHandler.getRestaurants(pageRequest));
+    }
+
+    @Operation(summary = "Get the owner of a restaurant",
+            description = "Called by the traceability service to check that the authenticated owner owns the restaurant.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Restaurant owner returned"),
+            @ApiResponse(responseCode = "401", description = "Missing, invalid or expired token", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Only owners can query the restaurant owner", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Restaurant not found", content = @Content)
+    })
+    @GetMapping("/{restaurantId}/owner")
+    public ResponseEntity<RestaurantOwnerResponseDto> getRestaurantOwner(@PathVariable Long restaurantId) {
+        return ResponseEntity.ok(restaurantHandler.getRestaurantOwner(restaurantId));
     }
 
     @Operation(summary = "Assign an employee to a restaurant",

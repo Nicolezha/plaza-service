@@ -59,6 +59,12 @@ public class RestaurantUseCase implements IRestaurantServicePort {
     }
 
     @Override
+    public RestaurantModel getRestaurantById(Long restaurantId) {
+        return restaurantPersistencePort.findById(restaurantId)
+                .orElseThrow(() -> new RestaurantNotFoundException(RESTAURANT_NOT_FOUND_MESSAGE));
+    }
+
+    @Override
     public void assignEmployee(Long restaurantId, Long employeeId, Long requesterId) {
         RestaurantModel restaurant = restaurantPersistencePort.findById(restaurantId)
                 .orElseThrow(() -> new RestaurantNotFoundException(RESTAURANT_NOT_FOUND_MESSAGE));

@@ -5,12 +5,14 @@ import com.pragma.powerup.application.dto.request.PageRequestDto;
 import com.pragma.powerup.application.dto.request.RestaurantRequestDto;
 import com.pragma.powerup.application.dto.response.PageResponseDto;
 import com.pragma.powerup.application.dto.response.RestaurantListResponseDto;
+import com.pragma.powerup.application.dto.response.RestaurantOwnerResponseDto;
 import com.pragma.powerup.application.handler.IRestaurantHandler;
 import com.pragma.powerup.domain.exception.EmployeeAlreadyAssignedException;
 import com.pragma.powerup.domain.exception.InvalidPaginationException;
 import com.pragma.powerup.domain.exception.NotRestaurantOwnerException;
 import com.pragma.powerup.domain.exception.OwnerNotFoundException;
 import com.pragma.powerup.domain.exception.RestaurantAlreadyExistsException;
+import com.pragma.powerup.domain.exception.RestaurantNotFoundException;
 import com.pragma.powerup.domain.exception.UserNotOwnerException;
 import com.pragma.powerup.domain.exception.UserServiceUnavailableException;
 import com.pragma.powerup.infrastructure.exceptionhandler.ControllerAdvisor;
@@ -30,6 +32,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
+import static com.pragma.powerup.domain.util.DishConstants.RESTAURANT_NOT_FOUND_MESSAGE;
 import static com.pragma.powerup.domain.util.EmployeeConstants.*;
 import static com.pragma.powerup.domain.util.PaginationConstants.SIZE_INVALID_MESSAGE;
 import static com.pragma.powerup.domain.util.RestaurantConstants.*;
@@ -244,5 +247,26 @@ class RestaurantRestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(EMPLOYEE_BODY))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(EMPLOYEE_ALREADY_ASSIGNED_MESSAGE));
+    }
+
+    @Test
+    void getRestaurantOwnerShouldReturn200WithTheOwnerId() throws Exception {
+        RestaurantOwnerResponseDto response = new RestaurantOwnerResponseDto();
+        response.setOwnerId(1L);
+        when(restaurantHandler.getRestaurantOwner(10L)).thenReturn(response);
+
+        mockMvc.perform(get(URL + "/10/owner"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ownerId").value(1));
+    }
+
+    @Test
+    void getRestaurantOwnerShouldReturn404WhenRestaurantDoesNotExist() throws Exception {
+        when(restaurantHandler.getRestaurantOwner(10L))
+                .thenThrow(new RestaurantNotFoundException(RESTAURANT_NOT_FOUND_MESSAGE));
+
+        mockMvc.perform(get(URL + "/10/owner"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(RESTAURANT_NOT_FOUND_MESSAGE));
     }
 }

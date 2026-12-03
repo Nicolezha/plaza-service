@@ -5,6 +5,7 @@ import com.pragma.powerup.application.dto.request.PageRequestDto;
 import com.pragma.powerup.application.dto.request.RestaurantRequestDto;
 import com.pragma.powerup.application.dto.response.PageResponseDto;
 import com.pragma.powerup.application.dto.response.RestaurantListResponseDto;
+import com.pragma.powerup.application.dto.response.RestaurantOwnerResponseDto;
 import com.pragma.powerup.application.handler.IRestaurantHandler;
 import com.pragma.powerup.application.mapper.IRestaurantRequestMapper;
 import com.pragma.powerup.application.mapper.IRestaurantResponseMapper;
@@ -44,6 +45,12 @@ public class RestaurantHandler implements IRestaurantHandler {
 
         return new PageResponseDto<>(content, pageModel.getPage(), pageModel.getSize(),
                 pageModel.getTotalElements(), pageModel.getTotalPages());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RestaurantOwnerResponseDto getRestaurantOwner(Long restaurantId) {
+        return restaurantResponseMapper.toOwnerResponse(restaurantServicePort.getRestaurantById(restaurantId));
     }
 
     @Override
