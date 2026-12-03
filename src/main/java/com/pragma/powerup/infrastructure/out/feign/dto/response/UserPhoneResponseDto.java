@@ -1,4 +1,4 @@
-package com.pragma.powerup.infrastructure.out.feign;
+package com.pragma.powerup.infrastructure.out.feign.dto.response;
 
 import lombok.Getter;
 import lombok.Setter;

@@ -8,7 +8,7 @@ import com.pragma.powerup.domain.model.OrderStatus;
 
 public interface IOrderHandler {
 
-    void createOrder(OrderRequestDto orderRequestDto, Long clientId);
+    OrderResponseDto createOrder(OrderRequestDto orderRequestDto, Long clientId);
 
     PageResponseDto<OrderResponseDto> getOrdersByStatus(OrderStatus status, Long employeeId, PageRequestDto pageRequestDto);
 

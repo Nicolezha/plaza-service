@@ -9,11 +9,7 @@ import com.pragma.powerup.domain.exception.OrderNotFromClientException;
 import com.pragma.powerup.domain.exception.OrderNotFromRestaurantException;
 import com.pragma.powerup.domain.model.OrderModel;
 import com.pragma.powerup.domain.model.OrderStatus;
-import com.pragma.powerup.domain.spi.IEmployeeRestaurantPersistencePort;
-import com.pragma.powerup.domain.spi.INotificationPort;
-import com.pragma.powerup.domain.spi.IOrderPersistencePort;
-import com.pragma.powerup.domain.spi.IPinGeneratorPort;
-import com.pragma.powerup.domain.spi.IUserClientPort;
+import com.pragma.powerup.domain.spi.*;
 import com.pragma.powerup.domain.validation.OrderValidator;
 
 import static com.pragma.powerup.domain.util.EmployeeConstants.EMPLOYEE_NOT_ASSIGNED_MESSAGE;
@@ -36,19 +32,21 @@ public class OrderStatusUseCase implements IOrderStatusServicePort {
     private final IPinGeneratorPort pinGeneratorPort;
     private final IUserClientPort userClientPort;
     private final INotificationPort notificationPort;
+    private final ITraceabilityPort traceabilityPort;
 
     public OrderStatusUseCase(IOrderPersistencePort orderPersistencePort,
                               IEmployeeRestaurantPersistencePort employeeRestaurantPersistencePort,
                               OrderValidator orderValidator,
                               IPinGeneratorPort pinGeneratorPort,
                               IUserClientPort userClientPort,
-                              INotificationPort notificationPort) {
+                              INotificationPort notificationPort, ITraceabilityPort traceabilityPort) {
         this.orderPersistencePort = orderPersistencePort;
         this.employeeRestaurantPersistencePort = employeeRestaurantPersistencePort;
         this.orderValidator = orderValidator;
         this.pinGeneratorPort = pinGeneratorPort;
         this.userClientPort = userClientPort;
         this.notificationPort = notificationPort;
+        this.traceabilityPort = traceabilityPort;
     }
 
     @Override
@@ -59,10 +57,16 @@ public class OrderStatusUseCase implements IOrderStatusServicePort {
             throw new InvalidOrderStatusException(ORDER_NOT_PENDING_MESSAGE);
         }
 
+        OrderStatus previous = order.getStatus();
+
         order.setEmployeeId(employeeId);
         order.setStatus(OrderStatus.IN_PREPARATION);
 
-        return orderPersistencePort.updateOrder(order);
+        OrderModel updated = orderPersistencePort.updateOrder(order);
+
+        registerTraceability(updated, previous);
+
+        return updated;
     }
 
     @Override
@@ -77,6 +81,8 @@ public class OrderStatusUseCase implements IOrderStatusServicePort {
             throw new OrderNotAssignedToEmployeeException(ORDER_IN_PREPARATION_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE);
         }
 
+        OrderStatus previous = order.getStatus();
+
         String phone = userClientPort.getUserPhone(order.getClientId());
 
         order.setPin(pinGeneratorPort.generatePin());
@@ -84,6 +90,8 @@ public class OrderStatusUseCase implements IOrderStatusServicePort {
         OrderModel updated = orderPersistencePort.updateOrder(order);
 
         notificationPort.notifyOrderReady(phone, ORDER_READY_MESSAGE + order.getPin());
+
+        registerTraceability(updated, previous);
         return updated;
     }
 
@@ -99,11 +107,16 @@ public class OrderStatusUseCase implements IOrderStatusServicePort {
             throw new OrderNotAssignedToEmployeeException(ORDER_READY_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE);
         }
 
-        orderValidator.validatePinOrder(order, pin);
+        OrderStatus previous = order.getStatus();
 
+        orderValidator.validatePinOrder(order, pin);
         order.setStatus(OrderStatus.DELIVERED);
 
-        return orderPersistencePort.updateOrder(order);
+        OrderModel updated = orderPersistencePort.updateOrder(order);
+
+        registerTraceability(updated, previous);
+
+        return updated;
     }
 
     @Override
@@ -119,9 +132,15 @@ public class OrderStatusUseCase implements IOrderStatusServicePort {
             throw new InvalidOrderStatusException(ORDER_CANNOT_BE_CANCELLED_MESSAGE);
         }
 
+        OrderStatus previous = order.getStatus();
+
         order.setStatus(OrderStatus.CANCELLED);
 
-        return orderPersistencePort.updateOrder(order);
+        OrderModel updated = orderPersistencePort.updateOrder(order);
+
+        registerTraceability(updated, previous);
+
+        return updated;
     }
 
     private Long findEmployeeRestaurantId(Long employeeId) {
@@ -140,5 +159,12 @@ public class OrderStatusUseCase implements IOrderStatusServicePort {
         }
 
         return order;
+    }
+
+    private void registerTraceability(OrderModel order, OrderStatus previousStatus) {
+
+        traceabilityPort.registerStateChange(order.getId(), order.getClientId(),
+                order.getRestaurantId(), order.getEmployeeId(),
+                previousStatus.name(), order.getStatus().name());
     }
 }

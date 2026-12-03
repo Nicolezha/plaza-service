@@ -20,5 +20,8 @@ user-service:
 messaging-service:
   url: ${MESSAGING_SERVICE_URL:http://localhost:8083}
 
-appDescription: "Pragma Powerup"
+traceability-service:
+  url: ${TRACEABILITY_SERVICE_URL:http://localhost:8084}
+
+appDescription: "Plaza Service"
 appVersion: "1.0.0"

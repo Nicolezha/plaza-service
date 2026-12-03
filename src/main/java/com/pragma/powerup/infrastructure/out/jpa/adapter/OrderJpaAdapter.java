@@ -1,10 +1,10 @@
 package com.pragma.powerup.infrastructure.out.jpa.adapter;
 
+import com.pragma.powerup.domain.exception.OrderNotFoundException;
 import com.pragma.powerup.domain.model.OrderModel;
 import com.pragma.powerup.domain.model.OrderStatus;
 import com.pragma.powerup.domain.model.PageModel;
 import com.pragma.powerup.domain.spi.IOrderPersistencePort;
-import com.pragma.powerup.infrastructure.exception.NoDataFoundException;
 import com.pragma.powerup.infrastructure.out.jpa.entity.OrderEntity;
 import com.pragma.powerup.infrastructure.out.jpa.mapper.IOrderEntityMapper;
 import com.pragma.powerup.infrastructure.out.jpa.repository.IOrderRepository;
@@ -16,6 +16,8 @@ import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Optional;
+
+import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FOUND_MESSAGE;
 
 @RequiredArgsConstructor
 public class OrderJpaAdapter implements IOrderPersistencePort {
@@ -56,7 +58,7 @@ public class OrderJpaAdapter implements IOrderPersistencePort {
     @Override
     public OrderModel updateOrder(OrderModel order) {
         OrderEntity orderEntity = orderRepository.findById(order.getId())
-                .orElseThrow(NoDataFoundException::new);
+                .orElseThrow(() -> new OrderNotFoundException(ORDER_NOT_FOUND_MESSAGE));
 
         orderEntity.setStatus(order.getStatus());
         orderEntity.setEmployeeId(order.getEmployeeId());

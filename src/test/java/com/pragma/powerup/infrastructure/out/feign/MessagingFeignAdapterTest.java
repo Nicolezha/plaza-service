@@ -1,6 +1,8 @@
 package com.pragma.powerup.infrastructure.out.feign;
 
 import com.pragma.powerup.domain.exception.MessagingServiceUnavailableException;
+import com.pragma.powerup.infrastructure.out.feign.adapter.MessagingFeignAdapter;
+import com.pragma.powerup.infrastructure.out.feign.dto.request.SmsRequestDto;
 import feign.FeignException;
 import feign.RetryableException;
 import org.junit.jupiter.api.Test;

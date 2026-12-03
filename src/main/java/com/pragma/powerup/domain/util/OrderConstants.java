@@ -60,4 +60,7 @@ public class OrderConstants {
 
     public static final String ORDER_CANNOT_BE_CANCELLED_MESSAGE =
             "Lo sentimos, tu pedido ya está en preparación y no puede cancelarse";
+
+    public static final String TRACEABILITY_SERVICE_UNAVAILABLE_MESSAGE =
+            "Traceability service is unavailable, please try again later";
 }

@@ -12,8 +12,10 @@ import com.pragma.powerup.domain.model.OrderStatus;
 import com.pragma.powerup.domain.spi.IDishPersistencePort;
 import com.pragma.powerup.domain.spi.IOrderPersistencePort;
 import com.pragma.powerup.domain.spi.IRestaurantPersistencePort;
+import com.pragma.powerup.domain.spi.ITraceabilityPort;
 import com.pragma.powerup.domain.validation.OrderValidator;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 
 import static com.pragma.powerup.domain.util.DishConstants.DISH_NOT_FOUND_MESSAGE;
@@ -28,19 +30,23 @@ public class CreateOrderUseCase implements ICreateOrderServicePort {
     private final IRestaurantPersistencePort restaurantPersistencePort;
     private final IDishPersistencePort dishPersistencePort;
     private final OrderValidator orderValidator;
+    private final ITraceabilityPort traceabilityPort;
+    private final Clock clock;
 
     public CreateOrderUseCase(IOrderPersistencePort orderPersistencePort,
                               IRestaurantPersistencePort restaurantPersistencePort,
                               IDishPersistencePort dishPersistencePort,
-                              OrderValidator orderValidator) {
+                              OrderValidator orderValidator, ITraceabilityPort traceabilityPort, Clock clock) {
         this.orderPersistencePort = orderPersistencePort;
         this.restaurantPersistencePort = restaurantPersistencePort;
         this.dishPersistencePort = dishPersistencePort;
         this.orderValidator = orderValidator;
+        this.traceabilityPort = traceabilityPort;
+        this.clock = clock;
     }
 
     @Override
-    public void createOrder(OrderModel order, Long clientId) {
+    public OrderModel createOrder(OrderModel order, Long clientId) {
         orderValidator.validate(order);
 
         if (orderPersistencePort.existsByClientIdAndStatusIn(clientId, OrderStatus.inProgress())) {
@@ -57,10 +63,16 @@ public class CreateOrderUseCase implements ICreateOrderServicePort {
 
         order.setClientId(clientId);
         order.setStatus(OrderStatus.PENDING);
-        order.setDate(LocalDateTime.now());
+        order.setDate(LocalDateTime.now(clock));
         order.setEmployeeId(null);
 
-        orderPersistencePort.saveOrder(order);
+        OrderModel saved = orderPersistencePort.saveOrder(order);
+
+        traceabilityPort.registerStateChange(saved.getId(), saved.getClientId(),
+                saved.getRestaurantId(), null,
+                null, saved.getStatus().name());
+
+        return saved;
     }
 
     private void validateDishBelongsToRestaurant(Long dishId, Long restaurantId) {
