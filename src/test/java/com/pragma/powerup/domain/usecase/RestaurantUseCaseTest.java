@@ -147,6 +147,26 @@ class RestaurantUseCaseTest {
         verify(restaurantPersistencePort, never()).findAllOrderedByName(anyInt(), anyInt());
     }
 
+    @Test
+    void getRestaurantByIdShouldReturnTheRestaurantWhenItExists() {
+        RestaurantModel restaurant = validRestaurant();
+        when(restaurantPersistencePort.findById(10L)).thenReturn(Optional.of(restaurant));
+
+        RestaurantModel result = restaurantUseCase.getRestaurantById(10L);
+
+        assertSame(restaurant, result);
+    }
+
+    @Test
+    void getRestaurantByIdShouldThrowWhenRestaurantDoesNotExist() {
+        when(restaurantPersistencePort.findById(10L)).thenReturn(Optional.empty());
+
+        RestaurantNotFoundException ex = assertThrows(RestaurantNotFoundException.class,
+                () -> restaurantUseCase.getRestaurantById(10L));
+
+        assertEquals(RESTAURANT_NOT_FOUND_MESSAGE, ex.getMessage());
+    }
+
     private void givenRestaurantOwnedBy(Long ownerId) {
         RestaurantModel restaurant = validRestaurant();
         restaurant.setId(10L);

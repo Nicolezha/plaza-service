@@ -5,6 +5,7 @@ import com.pragma.powerup.application.dto.request.PageRequestDto;
 import com.pragma.powerup.application.dto.request.RestaurantRequestDto;
 import com.pragma.powerup.application.dto.response.PageResponseDto;
 import com.pragma.powerup.application.dto.response.RestaurantListResponseDto;
+import com.pragma.powerup.application.dto.response.RestaurantOwnerResponseDto;
 import com.pragma.powerup.application.mapper.IRestaurantRequestMapper;
 import com.pragma.powerup.application.mapper.IRestaurantResponseMapper;
 import com.pragma.powerup.domain.api.IRestaurantServicePort;
@@ -82,5 +83,18 @@ class RestaurantHandlerTest {
         restaurantHandler.assignEmployee(10L, request, 1L);
 
         verify(restaurantServicePort).assignEmployee(10L, 30L, 1L);
+    }
+
+    @Test
+    void getRestaurantOwnerShouldMapTheRestaurantFoundByTheServicePort() {
+        RestaurantModel model = new RestaurantModel();
+        RestaurantOwnerResponseDto dto = new RestaurantOwnerResponseDto();
+        dto.setOwnerId(1L);
+        when(restaurantServicePort.getRestaurantById(10L)).thenReturn(model);
+        when(restaurantResponseMapper.toOwnerResponse(model)).thenReturn(dto);
+
+        RestaurantOwnerResponseDto result = restaurantHandler.getRestaurantOwner(10L);
+
+        assertSame(dto, result);
     }
 }

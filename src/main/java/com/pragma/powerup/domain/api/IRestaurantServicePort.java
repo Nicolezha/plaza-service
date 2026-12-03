@@ -9,5 +9,7 @@ public interface IRestaurantServicePort {
 
     void saveRestaurant(RestaurantModel restaurantModel);
 
+    RestaurantModel getRestaurantById(Long restaurantId);
+
     void assignEmployee(Long restaurantId, Long employeeId, Long requesterId);
 }
