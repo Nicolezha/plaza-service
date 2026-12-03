@@ -1,10 +1,11 @@
-package com.pragma.powerup.infrastructure.out.feign;
+package com.pragma.powerup.infrastructure.out.feign.adapter;
 
 import com.pragma.powerup.domain.exception.ClientNotFoundException;
 import com.pragma.powerup.domain.exception.OwnerNotFoundException;
 import com.pragma.powerup.domain.exception.UserServiceUnavailableException;
 import com.pragma.powerup.domain.model.Role;
 import com.pragma.powerup.domain.spi.IUserClientPort;
+import com.pragma.powerup.infrastructure.out.feign.IUserFeignClient;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 

@@ -12,13 +12,18 @@ import com.pragma.powerup.domain.model.RestaurantModel;
 import com.pragma.powerup.domain.spi.IDishPersistencePort;
 import com.pragma.powerup.domain.spi.IOrderPersistencePort;
 import com.pragma.powerup.domain.spi.IRestaurantPersistencePort;
+import com.pragma.powerup.domain.spi.ITraceabilityPort;
 import com.pragma.powerup.domain.validation.OrderValidator;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -30,8 +35,8 @@ import static com.pragma.powerup.domain.util.OrderConstants.DISH_NOT_AVAILABLE_M
 import static com.pragma.powerup.domain.util.OrderConstants.DISH_NOT_FROM_RESTAURANT_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_IN_PROGRESS_MESSAGE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -48,6 +53,7 @@ class CreateOrderUseCaseTest {
     private static final Long OTHER_RESTAURANT_ID = 20L;
     private static final Long DISH_ID = 5L;
     private static final Long SECOND_DISH_ID = 6L;
+    private static final Long ORDER_ID = 100L;
 
     @Mock
     private IOrderPersistencePort orderPersistencePort;
@@ -61,8 +67,19 @@ class CreateOrderUseCaseTest {
     @Mock
     private OrderValidator orderValidator;
 
-    @InjectMocks
+    @Mock
+    private ITraceabilityPort traceabilityPort;
+
+    private static final Clock FIXED_CLOCK =
+            Clock.fixed(Instant.parse("2026-12-03T15:00:00Z"), ZoneOffset.UTC);
+
     private CreateOrderUseCase createOrderUseCase;
+
+    @BeforeEach
+    void setUp() {
+        createOrderUseCase = new CreateOrderUseCase(orderPersistencePort, restaurantPersistencePort,
+                dishPersistencePort, orderValidator, traceabilityPort, FIXED_CLOCK);
+    }
 
     private OrderModel validOrder() {
         OrderModel order = new OrderModel();
@@ -103,14 +120,22 @@ class CreateOrderUseCaseTest {
         when(dishPersistencePort.findById(SECOND_DISH_ID))
                 .thenReturn(Optional.of(dish(SECOND_DISH_ID, RESTAURANT_ID, true)));
 
-        createOrderUseCase.createOrder(order, CLIENT_ID);
+        when(orderPersistencePort.saveOrder(order)).thenAnswer(invocation -> {
+            order.setId(ORDER_ID);
+            return order;
+        });
 
+        OrderModel result = createOrderUseCase.createOrder(order, CLIENT_ID);
+
+        assertSame(order, result);
         assertEquals(OrderStatus.PENDING, order.getStatus());
         assertEquals(CLIENT_ID, order.getClientId());
-        assertNotNull(order.getDate());
+        assertEquals(LocalDateTime.of(2026, 12, 3, 15, 0), order.getDate());
         assertNull(order.getEmployeeId());
         verify(orderValidator).validate(order);
         verify(orderPersistencePort).saveOrder(order);
+        verify(traceabilityPort).registerStateChange(ORDER_ID, CLIENT_ID, RESTAURANT_ID, null,
+                null, "PENDING");
     }
 
     @Test
@@ -138,6 +163,7 @@ class CreateOrderUseCaseTest {
         assertEquals(ORDER_IN_PROGRESS_MESSAGE, ex.getMessage());
         verifyNoInteractions(restaurantPersistencePort, dishPersistencePort);
         verify(orderPersistencePort, never()).saveOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -152,6 +178,7 @@ class CreateOrderUseCaseTest {
         assertEquals(RESTAURANT_NOT_FOUND_MESSAGE, ex.getMessage());
         verifyNoInteractions(dishPersistencePort);
         verify(orderPersistencePort, never()).saveOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -166,6 +193,7 @@ class CreateOrderUseCaseTest {
 
         assertEquals(DISH_NOT_FOUND_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).saveOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -183,6 +211,7 @@ class CreateOrderUseCaseTest {
 
         assertEquals(DISH_NOT_FROM_RESTAURANT_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).saveOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -198,6 +227,7 @@ class CreateOrderUseCaseTest {
 
         assertEquals(DISH_NOT_AVAILABLE_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).saveOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test

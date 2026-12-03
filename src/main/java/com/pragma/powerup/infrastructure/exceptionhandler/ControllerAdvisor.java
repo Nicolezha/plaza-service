@@ -1,7 +1,6 @@
 package com.pragma.powerup.infrastructure.exceptionhandler;
 
 import com.pragma.powerup.domain.exception.*;
-import com.pragma.powerup.infrastructure.exception.NoDataFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -22,13 +21,6 @@ public class ControllerAdvisor {
             InvalidRestaurantDataException ex) {
         return ResponseEntity.badRequest()
                 .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
-    }
-
-    @ExceptionHandler(NoDataFoundException.class)
-    public ResponseEntity<Map<String, String>> handleNoDataFoundException(
-            NoDataFoundException ignoredNoDataFoundException) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Collections.singletonMap(MESSAGE, ExceptionResponse.NO_DATA_FOUND.getMessage()));
     }
 
     @ExceptionHandler(RestaurantAlreadyExistsException.class)
@@ -172,6 +164,12 @@ public class ControllerAdvisor {
     @ExceptionHandler(OrderNotFromClientException.class)
     public ResponseEntity<Map<String, String>> handleOrderNotFromClient(OrderNotFromClientException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(TraceabilityServiceUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleTraceabilityServiceUnavailable(TraceabilityServiceUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
     }
 }

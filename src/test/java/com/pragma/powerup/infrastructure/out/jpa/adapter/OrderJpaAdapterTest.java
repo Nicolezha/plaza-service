@@ -1,6 +1,6 @@
 package com.pragma.powerup.infrastructure.out.jpa.adapter;
 
-import com.pragma.powerup.infrastructure.exception.NoDataFoundException;
+import com.pragma.powerup.domain.exception.OrderNotFoundException;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
@@ -31,6 +31,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FOUND_MESSAGE;
 
 @ExtendWith(MockitoExtension.class)
 class OrderJpaAdapterTest {
@@ -143,6 +145,10 @@ class OrderJpaAdapterTest {
         model.setId(100L);
         when(orderRepository.findById(100L)).thenReturn(Optional.empty());
 
-        assertThrows(NoDataFoundException.class, () -> orderJpaAdapter.updateOrder(model));
+        OrderNotFoundException ex = assertThrows(OrderNotFoundException.class,
+                () -> orderJpaAdapter.updateOrder(model));
+
+        assertEquals(ORDER_NOT_FOUND_MESSAGE, ex.getMessage());
+        verify(orderRepository, never()).save(any());
     }
 }

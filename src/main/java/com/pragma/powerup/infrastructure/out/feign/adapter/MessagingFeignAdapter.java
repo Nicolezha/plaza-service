@@ -1,7 +1,9 @@
-package com.pragma.powerup.infrastructure.out.feign;
+package com.pragma.powerup.infrastructure.out.feign.adapter;
 
 import com.pragma.powerup.domain.exception.MessagingServiceUnavailableException;
 import com.pragma.powerup.domain.spi.INotificationPort;
+import com.pragma.powerup.infrastructure.out.feign.IMessagingFeignClient;
+import com.pragma.powerup.infrastructure.out.feign.dto.request.SmsRequestDto;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 

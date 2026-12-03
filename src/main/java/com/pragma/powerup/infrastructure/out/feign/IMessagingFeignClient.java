@@ -1,5 +1,6 @@
 package com.pragma.powerup.infrastructure.out.feign;
 
+import com.pragma.powerup.infrastructure.out.feign.dto.request.SmsRequestDto;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

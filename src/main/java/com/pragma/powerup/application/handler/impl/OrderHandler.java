@@ -31,10 +31,10 @@ public class OrderHandler implements IOrderHandler {
     private final IOrderResponseMapper orderResponseMapper;
 
     @Override
-    public void createOrder(OrderRequestDto orderRequestDto, Long clientId) {
+    public OrderResponseDto createOrder(OrderRequestDto orderRequestDto, Long clientId) {
         OrderModel order = orderRequestMapper.toOrder(orderRequestDto);
 
-        createOrderServicePort.createOrder(order, clientId);
+        return orderResponseMapper.toResponse(createOrderServicePort.createOrder(order, clientId));
     }
 
     @Override

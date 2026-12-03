@@ -15,15 +15,15 @@ import com.pragma.powerup.domain.validation.DishValidator;
 import com.pragma.powerup.domain.validation.OrderValidator;
 import com.pragma.powerup.domain.validation.PaginationValidator;
 import com.pragma.powerup.domain.validation.RestaurantValidator;
-import com.pragma.powerup.infrastructure.out.feign.IMessagingFeignClient;
-import com.pragma.powerup.infrastructure.out.feign.MessagingFeignAdapter;
+import com.pragma.powerup.infrastructure.out.feign.*;
+import com.pragma.powerup.infrastructure.out.feign.adapter.MessagingFeignAdapter;
+import com.pragma.powerup.infrastructure.out.feign.adapter.TraceabilityFeignAdapter;
+import com.pragma.powerup.infrastructure.out.feign.adapter.UserFeignAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.adapter.CategoryJpaAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.adapter.DishJpaAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.adapter.EmployeeRestaurantJpaAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.adapter.OrderJpaAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.adapter.RestaurantJpaAdapter;
-import com.pragma.powerup.infrastructure.out.feign.IUserFeignClient;
-import com.pragma.powerup.infrastructure.out.feign.UserFeignAdapter;
 import com.pragma.powerup.infrastructure.out.jpa.mapper.IDishEntityMapper;
 import com.pragma.powerup.infrastructure.out.jpa.mapper.IEmployeeRestaurantEntityMapper;
 import com.pragma.powerup.infrastructure.out.jpa.mapper.IOrderEntityMapper;
@@ -37,6 +37,8 @@ import com.pragma.powerup.infrastructure.out.pin.RandomPinGeneratorAdapter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.time.Clock;
 
 @Configuration
 @RequiredArgsConstructor
@@ -58,6 +60,7 @@ public class BeanConfiguration {
     private final IEmployeeRestaurantEntityMapper employeeRestaurantEntityMapper;
 
     private final IMessagingFeignClient messagingFeignClient;
+    private final ITraceabilityFeignClient traceabilityFeignClient;
 
     @Bean
     public IRestaurantPersistencePort restaurantPersistencePort() {
@@ -119,7 +122,7 @@ public class BeanConfiguration {
     @Bean
     public ICreateOrderServicePort createOrderServicePort() {
         return new CreateOrderUseCase(orderPersistencePort(), restaurantPersistencePort(),
-                dishPersistencePort(), orderValidator());
+                dishPersistencePort(), orderValidator(), traceabilityPort(), clock());
     }
 
     @Bean
@@ -131,7 +134,8 @@ public class BeanConfiguration {
     @Bean
     public IOrderStatusServicePort orderStatusServicePort() {
         return new OrderStatusUseCase(orderPersistencePort(), employeeRestaurantPersistencePort(),
-                orderValidator(), pinGeneratorPort(), userClientPort(), notificationPort());
+                orderValidator(), pinGeneratorPort(), userClientPort(), notificationPort(),
+                traceabilityPort());
     }
 
     @Bean
@@ -147,6 +151,16 @@ public class BeanConfiguration {
     @Bean
     public IEmployeeRestaurantPersistencePort employeeRestaurantPersistencePort() {
         return new EmployeeRestaurantJpaAdapter(employeeRestaurantRepository, employeeRestaurantEntityMapper);
+    }
+
+    @Bean
+    public ITraceabilityPort traceabilityPort() {
+        return new TraceabilityFeignAdapter(traceabilityFeignClient);
+    }
+
+    @Bean
+    public Clock clock() {
+        return Clock.systemDefaultZone();
     }
 
 }

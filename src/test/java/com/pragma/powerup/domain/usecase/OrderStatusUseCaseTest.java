@@ -3,16 +3,19 @@ package com.pragma.powerup.domain.usecase;
 import com.pragma.powerup.domain.exception.EmployeeNotAssignedException;
 import com.pragma.powerup.domain.exception.InvalidOrderPinException;
 import com.pragma.powerup.domain.exception.InvalidOrderStatusException;
+import com.pragma.powerup.domain.exception.MessagingServiceUnavailableException;
 import com.pragma.powerup.domain.exception.OrderNotAssignedToEmployeeException;
 import com.pragma.powerup.domain.exception.OrderNotFoundException;
 import com.pragma.powerup.domain.exception.OrderNotFromClientException;
 import com.pragma.powerup.domain.exception.OrderNotFromRestaurantException;
+import com.pragma.powerup.domain.exception.TraceabilityServiceUnavailableException;
 import com.pragma.powerup.domain.model.OrderModel;
 import com.pragma.powerup.domain.model.OrderStatus;
 import com.pragma.powerup.domain.spi.IEmployeeRestaurantPersistencePort;
 import com.pragma.powerup.domain.spi.INotificationPort;
 import com.pragma.powerup.domain.spi.IOrderPersistencePort;
 import com.pragma.powerup.domain.spi.IPinGeneratorPort;
+import com.pragma.powerup.domain.spi.ITraceabilityPort;
 import com.pragma.powerup.domain.spi.IUserClientPort;
 import com.pragma.powerup.domain.validation.OrderValidator;
 import org.junit.jupiter.api.Test;
@@ -26,6 +29,7 @@ import java.util.Optional;
 
 import static com.pragma.powerup.domain.util.EmployeeConstants.EMPLOYEE_NOT_ASSIGNED_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.INVALID_ORDER_PIN_MESSAGE;
+import static com.pragma.powerup.domain.util.OrderConstants.MESSAGING_SERVICE_UNAVAILABLE_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_CANNOT_BE_CANCELLED_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_IN_PREPARATION_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_FOUND_MESSAGE;
@@ -36,6 +40,7 @@ import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_PENDING_ME
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_NOT_READY_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_READY_MESSAGE;
 import static com.pragma.powerup.domain.util.OrderConstants.ORDER_READY_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE;
+import static com.pragma.powerup.domain.util.OrderConstants.TRACEABILITY_SERVICE_UNAVAILABLE_MESSAGE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -74,12 +79,16 @@ class OrderStatusUseCaseTest {
     @Mock
     private INotificationPort notificationPort;
 
+    @Mock
+    private ITraceabilityPort traceabilityPort;
+
     @InjectMocks
     private OrderStatusUseCase orderStatusUseCase;
 
     private OrderModel storedOrder(Long restaurantId, OrderStatus status) {
         OrderModel order = new OrderModel();
         order.setId(ORDER_ID);
+        order.setClientId(CLIENT_ID);
         order.setRestaurantId(restaurantId);
         order.setStatus(status);
         return order;
@@ -103,6 +112,8 @@ class OrderStatusUseCaseTest {
         assertEquals(EMPLOYEE_ID, result.getEmployeeId());
         assertEquals(OrderStatus.IN_PREPARATION, result.getStatus());
         verify(orderPersistencePort).updateOrder(order);
+        verify(traceabilityPort).registerStateChange(ORDER_ID, CLIENT_ID, RESTAURANT_ID, EMPLOYEE_ID,
+                "PENDING", "IN_PREPARATION");
     }
 
     @Test
@@ -127,6 +138,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_FOUND_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -140,6 +152,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_FROM_EMPLOYEE_RESTAURANT_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -155,6 +168,7 @@ class OrderStatusUseCaseTest {
         assertEquals(ORDER_NOT_PENDING_MESSAGE, ex.getMessage());
         assertEquals(99L, order.getEmployeeId());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -173,10 +187,46 @@ class OrderStatusUseCaseTest {
         assertSame(order, result);
         assertEquals(OrderStatus.READY, result.getStatus());
         assertEquals("123456", result.getPin());
-        InOrder inOrder = inOrder(userClientPort, orderPersistencePort, notificationPort);
+        InOrder inOrder = inOrder(userClientPort, orderPersistencePort, notificationPort, traceabilityPort);
         inOrder.verify(userClientPort).getUserPhone(CLIENT_ID);
         inOrder.verify(orderPersistencePort).updateOrder(order);
         inOrder.verify(notificationPort).notifyOrderReady("+573001234567", ORDER_READY_MESSAGE + "123456");
+        inOrder.verify(traceabilityPort).registerStateChange(ORDER_ID, CLIENT_ID, RESTAURANT_ID, EMPLOYEE_ID,
+                "IN_PREPARATION", "READY");
+    }
+
+    @Test
+    void markOrderReadyShouldNotRegisterTraceabilityWhenNotificationFails() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.IN_PREPARATION);
+        order.setEmployeeId(EMPLOYEE_ID);
+        givenEmployeeOfRestaurant();
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        when(userClientPort.getUserPhone(CLIENT_ID)).thenReturn("+573001234567");
+        when(pinGeneratorPort.generatePin()).thenReturn("123456");
+        when(orderPersistencePort.updateOrder(order)).thenReturn(order);
+        doThrow(new MessagingServiceUnavailableException(MESSAGING_SERVICE_UNAVAILABLE_MESSAGE))
+                .when(notificationPort).notifyOrderReady(any(), any());
+
+        assertThrows(MessagingServiceUnavailableException.class,
+                () -> orderStatusUseCase.markOrderReady(ORDER_ID, EMPLOYEE_ID));
+
+        verifyNoInteractions(traceabilityPort);
+    }
+
+    @Test
+    void markOrderReadyShouldPropagateTheErrorWhenTraceabilityIsUnavailable() {
+        OrderModel order = storedOrder(RESTAURANT_ID, OrderStatus.IN_PREPARATION);
+        order.setEmployeeId(EMPLOYEE_ID);
+        givenEmployeeOfRestaurant();
+        when(orderPersistencePort.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        when(userClientPort.getUserPhone(CLIENT_ID)).thenReturn("+573001234567");
+        when(pinGeneratorPort.generatePin()).thenReturn("123456");
+        when(orderPersistencePort.updateOrder(order)).thenReturn(order);
+        doThrow(new TraceabilityServiceUnavailableException(TRACEABILITY_SERVICE_UNAVAILABLE_MESSAGE))
+                .when(traceabilityPort).registerStateChange(any(), any(), any(), any(), any(), any());
+
+        assertThrows(TraceabilityServiceUnavailableException.class,
+                () -> orderStatusUseCase.markOrderReady(ORDER_ID, EMPLOYEE_ID));
     }
 
     @Test
@@ -201,6 +251,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_FOUND_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
         verifyNoInteractions(userClientPort, pinGeneratorPort, notificationPort);
     }
 
@@ -215,6 +266,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_FROM_EMPLOYEE_RESTAURANT_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
         verifyNoInteractions(userClientPort, pinGeneratorPort, notificationPort);
     }
 
@@ -230,6 +282,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_IN_PREPARATION_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
         verifyNoInteractions(userClientPort, pinGeneratorPort, notificationPort);
     }
 
@@ -245,6 +298,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_IN_PREPARATION_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
         verifyNoInteractions(userClientPort, pinGeneratorPort, notificationPort);
     }
 
@@ -264,6 +318,8 @@ class OrderStatusUseCaseTest {
         InOrder inOrder = inOrder(orderValidator, orderPersistencePort);
         inOrder.verify(orderValidator).validatePinOrder(order, "123456");
         inOrder.verify(orderPersistencePort).updateOrder(order);
+        verify(traceabilityPort).registerStateChange(ORDER_ID, CLIENT_ID, RESTAURANT_ID, EMPLOYEE_ID,
+                "READY", "DELIVERED");
     }
 
     @Test
@@ -288,6 +344,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_FOUND_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
         verifyNoInteractions(orderValidator);
     }
 
@@ -302,6 +359,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_FROM_EMPLOYEE_RESTAURANT_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
         verifyNoInteractions(orderValidator);
     }
 
@@ -317,6 +375,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_READY_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
         verifyNoInteractions(orderValidator);
     }
 
@@ -332,6 +391,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_READY_NOT_ASSIGNED_TO_EMPLOYEE_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
         verifyNoInteractions(orderValidator);
     }
 
@@ -351,6 +411,7 @@ class OrderStatusUseCaseTest {
         assertEquals(INVALID_ORDER_PIN_MESSAGE, ex.getMessage());
         assertEquals(OrderStatus.READY, order.getStatus());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -365,6 +426,8 @@ class OrderStatusUseCaseTest {
         assertSame(order, result);
         assertEquals(OrderStatus.CANCELLED, result.getStatus());
         verify(orderPersistencePort).updateOrder(order);
+        verify(traceabilityPort).registerStateChange(ORDER_ID, CLIENT_ID, RESTAURANT_ID, null,
+                "PENDING", "CANCELLED");
     }
 
     @Test
@@ -376,6 +439,7 @@ class OrderStatusUseCaseTest {
 
         assertEquals(ORDER_NOT_FOUND_MESSAGE, ex.getMessage());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -390,6 +454,7 @@ class OrderStatusUseCaseTest {
         assertEquals(ORDER_NOT_FROM_CLIENT_MESSAGE, ex.getMessage());
         assertEquals(OrderStatus.PENDING, order.getStatus());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -404,6 +469,7 @@ class OrderStatusUseCaseTest {
         assertEquals(ORDER_CANNOT_BE_CANCELLED_MESSAGE, ex.getMessage());
         assertEquals(OrderStatus.IN_PREPARATION, order.getStatus());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -418,6 +484,7 @@ class OrderStatusUseCaseTest {
         assertEquals(ORDER_CANNOT_BE_CANCELLED_MESSAGE, ex.getMessage());
         assertEquals(OrderStatus.READY, order.getStatus());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -432,6 +499,7 @@ class OrderStatusUseCaseTest {
         assertEquals(ORDER_CANNOT_BE_CANCELLED_MESSAGE, ex.getMessage());
         assertEquals(OrderStatus.DELIVERED, order.getStatus());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 
     @Test
@@ -446,5 +514,6 @@ class OrderStatusUseCaseTest {
         assertEquals(ORDER_CANNOT_BE_CANCELLED_MESSAGE, ex.getMessage());
         assertEquals(OrderStatus.CANCELLED, order.getStatus());
         verify(orderPersistencePort, never()).updateOrder(any());
+        verifyNoInteractions(traceabilityPort);
     }
 }

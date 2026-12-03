@@ -1,5 +1,7 @@
 package com.pragma.powerup.infrastructure.out.feign;
 
+import com.pragma.powerup.infrastructure.out.feign.dto.response.UserPhoneResponseDto;
+import com.pragma.powerup.infrastructure.out.feign.dto.response.UserRoleResponseDto;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
